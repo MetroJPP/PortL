@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>PortL</title>
+<meta name="claude:search" content="Juego para aprender vocabulario portugués desde el español. Aparece una palabra en portugués y se elige la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes, con repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>PortL</h1>
+  <p id="score"></p>
+</header>
+<main>
+  <section class="word">
+    <h2 id="word" lang="pt-BR">…</h2>
+    <button id="listen" type="button" hidden>Escuchar</button>
+  </section>
+  <div class="wave" id="wave" aria-hidden="true"></div>
+  <section class="answers">
+    <div class="options" id="options" role="group" aria-label="¿Qué significa?"></div>
+    <div class="after">
+      <p id="feedback" role="status">¿Qué significa?</p>
+      <button id="next" type="button" hidden>Siguiente</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
