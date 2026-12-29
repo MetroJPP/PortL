@@ -1,19 +1,23 @@
 import { emptyProgress, learnedCount, makeOptions, nextWord, record } from './quiz.js';
 
-// Para añadir otro idioma: su archivo en data/ y sus datos aquí.
-const COURSE = { id: 'pt-es', voice: 'pt-BR' };
-const KEY = `portl:${COURSE.id}`;
+// Para añadir otro idioma: su lista en data/ y una línea aquí.
+const COURSES = [
+  { id: 'pt-es', name: 'Portugués', voice: 'pt-BR' },
+  { id: 'fr-es', name: 'Francés', voice: 'fr-FR' },
+];
+const COURSE_KEY = 'portl:idioma';
 const $ = id => document.getElementById(id);
 
+// Cada idioma guarda su avance por separado.
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
+    const saved = JSON.parse(localStorage.getItem(`portl:${course.id}`));
     if (saved?.words && Number.isInteger(saved.turn)) return saved;
   } catch { /* sin almacenamiento: se juega igual, sin guardar */ }
   return emptyProgress();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch { /* ídem */ }
+  try { localStorage.setItem(`portl:${course.id}`, JSON.stringify(progress)); } catch { /* ídem */ }
 }
 
 const AUTO_KEY = 'portl:audio-inicio';
@@ -21,14 +25,17 @@ const canSpeak = 'speechSynthesis' in window;
 let autoPlay = true;
 try { autoPlay = localStorage.getItem(AUTO_KEY) !== 'no'; } catch { /* ídem */ }
 
+let course = COURSES[0];
+try { course = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)) ?? course; } catch { /* ídem */ }
 let words = [];
-let progress = load();
+let progress = emptyProgress();
 let current = null;
 let answered = false;
 let waveX = 0;
+let nextTimer = 0;
 
 function showScore() {
-  $('score').textContent = `${learnedCount(words, progress)} de ${words.length} aprendidas`;
+  $('score').innerHTML = `${learnedCount(words, progress)} de ${words.length}<span> aprendidas</span>`;
 }
 
 function ask() {
@@ -71,7 +78,7 @@ function answer(button) {
     $('feedback').textContent = '¡Muy bien!';
     waveX -= 120;
     $('wave').style.backgroundPositionX = `${waveX}px`;
-    setTimeout(ask, 900);
+    nextTimer = setTimeout(ask, 900);
   } else {
     mark(button, 'wrong', 'Tu respuesta');
     $('feedback').textContent = `${current.word} significa ${current.answer}. Volverá pronto.`;
@@ -91,7 +98,7 @@ function say(text) {
   if (!canSpeak) return;
   if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = COURSE.voice;
+  speech.lang = course.voice;
   speech.rate = 0.9;
   speechSynthesis.speak(speech);
 }
@@ -117,12 +124,36 @@ if (canSpeak) {
   }, { once: true });
 }
 
-try {
-  const response = await fetch(`data/${COURSE.id}.json`);
-  if (!response.ok) throw new Error(response.status);
-  words = await response.json();
-  showScore();
-  ask();
-} catch {
-  $('feedback').textContent = 'No se pudieron cargar las palabras. Revisa tu conexión y recarga la página.';
+async function openCourse(chosen) {
+  clearTimeout(nextTimer);
+  course = chosen;
+  current = null;
+  $('course').value = course.id;
+  $('word').lang = course.voice;
+  $('word').textContent = '…';
+  $('score').textContent = '';
+  $('options').replaceChildren();
+  $('next').hidden = true;
+  $('feedback').textContent = 'Cargando palabras…';
+  try {
+    const response = await fetch(`data/${chosen.id}.json`);
+    if (!response.ok) throw new Error(response.status);
+    const loaded = await response.json();
+    if (course !== chosen) return; // se cambió de idioma mientras cargaba
+    words = loaded;
+    progress = load();
+    showScore();
+    ask();
+  } catch {
+    if (course !== chosen) return;
+    $('feedback').textContent = 'No se pudieron cargar las palabras. Revisa tu conexión y recarga la página.';
+  }
 }
+
+$('course').append(...COURSES.map(c => new Option(c.name, c.id)));
+$('course').addEventListener('change', () => {
+  const chosen = COURSES.find(c => c.id === $('course').value);
+  try { localStorage.setItem(COURSE_KEY, chosen.id); } catch { /* ídem */ }
+  openCourse(chosen);
+});
+openCourse(course);

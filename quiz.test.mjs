@@ -3,20 +3,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { emptyProgress, learnedCount, makeOptions, nextWord, record } from './quiz.js';
 
-const words = JSON.parse(readFileSync(new URL('data/pt-es.json', import.meta.url)));
+const read = id => JSON.parse(readFileSync(new URL(`data/${id}.json`, import.meta.url)));
+const words = read('pt-es');
 
-test('hay 1000 palabras distintas, ordenadas por frecuencia', () => {
+for (const id of ['pt-es', 'fr-es']) {
+const words = read(id);
+
+test(`${id}: hay 1000 palabras distintas, ordenadas por frecuencia`, () => {
   assert.equal(new Set(words.map(w => w.word)).size, 1000);
   assert.ok(words.every((w, i) => w.answer && (!i || words[i - 1].rank < w.rank)));
 });
 
-test('cada palabra tiene 4 opciones distintas y una sola correcta', () => {
+test(`${id}: cada palabra tiene 4 opciones distintas y una sola correcta`, () => {
   for (const w of words) for (let i = 0; i < 20; i++) {
     const options = makeOptions(words, w);
     assert.equal(new Set(options).size, 4, w.word);
     assert.deepEqual(options.filter(o => [w.answer, ...w.also].includes(o)), [w.answer], w.word);
   }
 });
+}
 
 test('una palabra fallada vuelve pronto y dos aciertos la dan por aprendida', () => {
   let p = record(emptyProgress(), 'não', false);

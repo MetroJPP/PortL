@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PortL</title>
-<meta name="claude:search" content="Juego para aprender vocabulario portugués desde el español. Aparece una palabra en portugués y se elige la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes, con repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
+<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. Aparece una palabra en el idioma elegido y se marca la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes de cada idioma, con audio y repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,11 +13,15 @@
 <body>
 <header>
   <h1>PortL</h1>
+  <label class="course">
+    <span class="only-reader">Idioma que aprendes</span>
+    <select id="course"></select>
+  </label>
   <p id="score"></p>
 </header>
 <main>
   <section class="word">
-    <h2 id="word" lang="pt-BR">…</h2>
+    <h2 id="word">…</h2>
     <div class="sound" id="sound" hidden>
       <button id="auto" type="button" role="switch" aria-checked="true">Audio al inicio</button>
       <button id="listen" type="button">Escuchar</button>
