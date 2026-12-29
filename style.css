@@ -64,9 +64,28 @@ main { flex: 1; display: flex; flex-direction: column; }
   letter-spacing: -.02em;
   white-space: nowrap;
 }
+.sound { order: -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#auto {
+  text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+#auto::before {
+  content: "";
+  width: 48px;
+  height: 28px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  background: radial-gradient(circle at 12px 50%, currentColor 8px, transparent 8.5px);
+}
+#auto[aria-checked=true]::before {
+  background: radial-gradient(circle at 32px 50%, var(--field) 8px, var(--on-field) 8.5px);
+}
 #listen {
-  order: -1;
-  align-self: flex-end;
   background: none;
   color: inherit;
   border: 2px solid currentColor;
@@ -93,7 +112,7 @@ button {
   touch-action: manipulation;
 }
 button:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
-#listen:focus-visible { outline-color: currentColor; }
+.sound button:focus-visible { outline-color: currentColor; }
 
 .options button {
   min-height: 58px;

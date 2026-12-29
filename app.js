@@ -16,6 +16,11 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch { /* ídem */ }
 }
 
+const AUTO_KEY = 'portl:audio-inicio';
+const canSpeak = 'speechSynthesis' in window;
+let autoPlay = true;
+try { autoPlay = localStorage.getItem(AUTO_KEY) !== 'no'; } catch { /* ídem */ }
+
 let words = [];
 let progress = load();
 let current = null;
@@ -41,6 +46,7 @@ function ask() {
     button.addEventListener('click', () => answer(button));
     return button;
   }));
+  if (autoPlay) say(current.word);
 }
 
 function mark(button, className, label) {
@@ -81,16 +87,34 @@ addEventListener('keydown', e => {
   if (/^[1-4]$/.test(e.key)) $('options').children[e.key - 1]?.click();
 });
 
-if ('speechSynthesis' in window) {
-  $('listen').hidden = false;
-  $('listen').addEventListener('click', () => {
-    if (!current) return;
-    const speech = new SpeechSynthesisUtterance(current.word);
-    speech.lang = COURSE.voice;
-    speech.rate = 0.9;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(speech);
+function say(text) {
+  if (!canSpeak) return;
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = COURSE.voice;
+  speech.rate = 0.9;
+  speechSynthesis.speak(speech);
+}
+
+if (canSpeak) {
+  $('sound').hidden = false;
+  $('auto').setAttribute('aria-checked', autoPlay);
+  $('listen').addEventListener('click', () => current && say(current.word));
+  $('auto').addEventListener('click', () => {
+    autoPlay = !autoPlay;
+    $('auto').setAttribute('aria-checked', autoPlay);
+    try { localStorage.setItem(AUTO_KEY, autoPlay ? 'si' : 'no'); } catch { /* ídem */ }
+    if (autoPlay && current) say(current.word);
+    else speechSynthesis.cancel();
   });
+  // El iPhone no deja hablar a la página hasta el primer toque: una voz muda en ese toque
+  // da permiso para que las palabras siguientes suenen solas.
+  addEventListener('click', () => {
+    if (!autoPlay || speechSynthesis.speaking || speechSynthesis.pending) return;
+    const silent = new SpeechSynthesisUtterance(' ');
+    silent.volume = 0;
+    speechSynthesis.speak(silent);
+  }, { once: true });
 }
 
 try {

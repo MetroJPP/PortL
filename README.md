@@ -4,6 +4,7 @@ Juego para aprender vocabulario. Aparece una palabra en portugués de Brasil y h
 
 - 1000 palabras de alta frecuencia, de la más usada a la menos usada.
 - Las falladas vuelven a los pocos turnos. Dos aciertos seguidos cuentan como aprendida, y más adelante se repasa.
+- Cada palabra suena sola al aparecer; se puede apagar con «Audio al inicio».
 - El progreso se guarda en el navegador.
 
 ## Usarlo
