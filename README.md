@@ -6,7 +6,7 @@ Juego para aprender vocabulario. Aparece una palabra en portugués de Brasil o e
 - Las falladas vuelven a los pocos turnos. Dos aciertos seguidos cuentan como aprendida, y más adelante se repasa.
 - Cada palabra suena sola al aparecer. En «Sonido» se apagan por separado el audio y los efectos.
 - Rondas de 10 aciertos, racha y opción de anular un fallo.
-- El progreso se guarda en el navegador, separado por idioma.
+- El progreso se guarda solo, separado por idioma: en la cuenta de quien juega dentro de claude.ai (`cloud.js`) y siempre en el navegador. Si se juega en dos dispositivos, los avances se suman.
 
 ## Usarlo
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { emptyProgress, learnedCount, makeOptions, nextWord, record } from './quiz.js';
+import { emptyProgress, learnedCount, makeOptions, mergeSaves, nextWord, record, sameSave } from './quiz.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`data/${id}.json`, import.meta.url)));
 const words = read('pt-es');
@@ -42,4 +42,18 @@ test('acertando siempre se llega a ver las 1000 sin repetir dos seguidas', () =>
     p = record(p, last = w, true);
   }
   assert.equal(learnedCount(words, p), 1000);
+});
+
+test('al juntar dos dispositivos gana lo más reciente y nada se pierde', () => {
+  const viejo = { turn: 9, words: { não: [2, 69], eu: [1, 12] } }; // guardado sin momento
+  const a = { turn: 12, words: { eu: [2, 72, 500], ele: [0, 15, 900] }, round: { done: 3, streak: 0, at: 900 } };
+  const b = { turn: 30, words: { ele: [1, 38, 700], ela: [1, 37, 800] }, round: { done: 7, streak: 4, at: 800 } };
+  const all = mergeSaves(mergeSaves(viejo, a), b);
+  assert.deepEqual(all.words, { não: [2, 69, 0], eu: [2, 72, 500], ele: [0, 15, 900], ela: [1, 37, 800] });
+  assert.deepEqual(all.round, { done: 3, streak: 0, at: 900 });
+  assert.equal(all.turn, 30);
+  assert.ok(sameSave(all, mergeSaves(b, mergeSaves(a, viejo))));
+  assert.ok(sameSave(all, mergeSaves(all, all)));
+  assert.ok(sameSave(mergeSaves(null, viejo), viejo));
+  assert.deepEqual(mergeSaves({ words: { x: 'mal' }, turn: -1 }, null), { turn: 0, words: {}, round: { done: 0, streak: 0, at: 0 } });
 });

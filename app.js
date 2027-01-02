@@ -1,5 +1,6 @@
 import { animate, celebrate, sounds, vibrate } from './effects.js';
-import { LEARNED, emptyProgress, learnedCount, makeOptions, nextWord, record } from './quiz.js';
+import { createCloud } from './cloud.js';
+import { LEARNED, emptyProgress, learnedCount, makeOptions, mergeSaves, nextWord, record } from './quiz.js';
 
 // Para añadir otro idioma: su lista en data/ y una línea aquí.
 const COURSES = [
@@ -27,10 +28,10 @@ function loadRound() {
   try {
     const saved = JSON.parse(localStorage.getItem(`portl:ronda:${course.id}`));
     if (Number.isInteger(saved?.done) && Number.isInteger(saved.streak)) {
-      return { done: saved.done % ROUND, streak: saved.streak };
+      return { done: saved.done % ROUND, streak: saved.streak, at: saved.at ?? 0 };
     }
   } catch { /* ídem */ }
-  return { done: 0, streak: 0 };
+  return { done: 0, streak: 0, at: 0 };
 }
 function saveRound() {
   try { localStorage.setItem(`portl:ronda:${course.id}`, JSON.stringify(round)); } catch { /* ídem */ }
@@ -45,12 +46,33 @@ let course = COURSES[0];
 try { course = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)) ?? course; } catch { /* ídem */ }
 let words = [];
 let progress = emptyProgress();
-let round = { done: 0, streak: 0 };
+let round = { done: 0, streak: 0, at: 0 };
 let beforeMiss = null; // para poder anular un fallo
 let current = null;
 let answered = false;
 let waveX = 0;
 let nextTimer = 0;
+
+const STATUS = {
+  guardando: 'Guardando…',
+  cuenta: 'Avance guardado en tu cuenta',
+  'sin-conexion': 'Sin conexión. Guardado aquí, se subirá solo',
+  dispositivo: 'Avance guardado en este dispositivo',
+};
+const cloud = createCloud({
+  onStatus: status => { $('saved').textContent = STATUS[status]; },
+  // Llega avance de otro dispositivo: se suma al de aquí sin cortar la pregunta.
+  onRemote(id, remote) {
+    if (id !== course.id || !words.length) return;
+    const merged = mergeSaves({ ...progress, round }, remote);
+    progress = { turn: merged.turn, words: merged.words };
+    if (!answered) round = { ...merged.round, done: merged.round.done % ROUND };
+    save();
+    saveRound();
+    showScore();
+  },
+});
+const toCloud = () => cloud.save(course.id, { ...progress, round });
 
 function showScore() {
   $('score').textContent = `${learnedCount(words, progress)} de ${words.length} aprendidas`;
@@ -60,7 +82,7 @@ function showScore() {
 }
 
 function ask() {
-  if (round.done >= ROUND) { round = { ...round, done: 0 }; saveRound(); showScore(); }
+  if (round.done >= ROUND) { round = { ...round, done: 0, at: Date.now() }; saveRound(); showScore(); }
   current = nextWord(words, progress, current?.word);
   answered = false;
   beforeMiss = null;
@@ -69,6 +91,7 @@ function ask() {
   animate($('word'), [{ transform: 'translateY(28px) scale(.9)' }, { transform: 'none' }], 600);
   $('feedback').textContent = '¿Qué significa?';
   $('after').hidden = true;
+  $('saved').hidden = false;
   $('options').replaceChildren(...makeOptions(words, current).map(text => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -91,9 +114,11 @@ function answer(button) {
   if (answered) return;
   answered = true;
   const right = button.dataset.answer === current.answer;
-  const before = { progress, round };
+  const before = { entry: progress.words[current.word], round };
   progress = record(progress, current.word, right);
-  round = right ? { done: round.done + 1, streak: round.streak + 1 } : { ...round, streak: 0 };
+  round = right
+    ? { done: round.done + 1, streak: round.streak + 1, at: Date.now() }
+    : { ...round, streak: 0, at: Date.now() };
   save();
   saveRound();
   showScore();
@@ -101,14 +126,17 @@ function answer(button) {
     b.setAttribute('aria-disabled', 'true');
     if (b.dataset.answer === current.answer) mark(b, 'right', 'Correcta');
   }
-  if (right) celebrateRight(button);
-  else {
-    beforeMiss = before;
+  if (right) {
+    toCloud();
+    celebrateRight(button);
+  } else {
+    beforeMiss = before; // el fallo se sube al seguir, por si se anula
     mark(button, 'wrong', 'Tu respuesta');
     $('feedback').textContent = `Casi. Significa «${current.answer}».`;
     animate(button, [{ transform: 'translateX(-14px)' }, { transform: 'none' }], 500);
     if (effects) { sounds.wrong(); vibrate([30, 60, 30]); }
     $('after').hidden = false;
+    $('saved').hidden = true;
     $('next').focus({ preventScroll: true });
   }
 }
@@ -131,11 +159,15 @@ function celebrateRight(button) {
 
 $('round').append(...Array.from({ length: ROUND }, () => document.createElement('i')));
 
-$('next').addEventListener('click', () => { if (effects) sounds.tap(); ask(); });
+$('next').addEventListener('click', () => { if (effects) sounds.tap(); toCloud(); ask(); });
 
 $('undo').addEventListener('click', () => {
   if (!beforeMiss) return;
-  ({ progress, round } = beforeMiss);
+  const entries = { ...progress.words };
+  if (beforeMiss.entry) entries[current.word] = beforeMiss.entry;
+  else delete entries[current.word];
+  progress = { turn: progress.turn - 1, words: entries };
+  round = beforeMiss.round;
   save();
   saveRound();
   showScore();
@@ -204,6 +236,8 @@ if (canSpeak) {
 
 async function openCourse(chosen) {
   clearTimeout(nextTimer);
+  if (beforeMiss) { toCloud(); beforeMiss = null; }
+  words = [];
   course = chosen;
   current = null;
   $('course').value = course.id;
@@ -221,6 +255,7 @@ async function openCourse(chosen) {
     words = loaded;
     progress = load();
     round = loadRound();
+    cloud.open(course.id, { ...progress, round });
     showScore();
     ask();
   } catch {

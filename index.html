@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PortL</title>
-<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. Aparece una palabra en el idioma elegido y se marca la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes de cada idioma, con audio, rondas de 10 aciertos, racha y repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
+<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. Aparece una palabra en el idioma elegido y se marca la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes de cada idioma, con audio, rondas de 10 aciertos, racha y repaso de las falladas. El avance de cada idioma se guarda solo en la cuenta de quien juega. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +42,7 @@
       </button>
     </div>
     <div class="options" id="options" role="group" aria-labelledby="feedback"></div>
+    <p class="saved" id="saved"></p>
     <div class="after" id="after" hidden>
       <button id="undo" class="quiet" type="button">No contar este fallo</button>
       <button id="next" class="main" type="button">Siguiente</button>

@@ -14,7 +14,8 @@ export function shuffle(list, rnd = Math.random) {
   return a;
 }
 
-// progress = { turn, words: { palabra: [aciertosSeguidos, turnoEnQueToca] } }
+// progress = { turn, words: { palabra: [aciertosSeguidos, turnoEnQueToca, momento] } }
+// (las guardadas antes de tener cuenta no llevan momento)
 export const emptyProgress = () => ({ turn: 0, words: {} });
 
 export function nextWord(words, progress, last, rnd = Math.random) {
@@ -25,11 +26,53 @@ export function nextWord(words, progress, last, rnd = Math.random) {
   return fresh.length ? pick(fresh.slice(0, NEW_WINDOW), rnd) : seen[0];
 }
 
-export function record(progress, word, right) {
+export function record(progress, word, right, now = Date.now()) {
   const streak = right ? (progress.words[word]?.[0] ?? 0) + 1 : 0;
   const turn = progress.turn + 1;
   const wait = INTERVALS[Math.min(streak, INTERVALS.length - 1)];
-  return { turn, words: { ...progress.words, [word]: [streak, turn + wait] } };
+  return { turn, words: { ...progress.words, [word]: [streak, turn + wait, now] } };
+}
+
+// Un guardado junta el avance y la ronda: { turn, words, round: { done, streak, at } }
+const emptyRound = () => ({ done: 0, streak: 0, at: 0 });
+const whole = n => Number.isInteger(n) && n >= 0;
+
+// Descarta lo que no tenga la forma esperada.
+export function cleanSave(save) {
+  const words = {};
+  for (const [word, entry] of Object.entries(save?.words ?? {})) {
+    if (Array.isArray(entry) && whole(entry[0]) && whole(entry[1])) {
+      words[word] = [entry[0], entry[1], whole(entry[2]) ? entry[2] : 0];
+    }
+  }
+  const r = save?.round;
+  const round = whole(r?.done) && whole(r?.streak) ? { done: r.done, streak: r.streak, at: whole(r.at) ? r.at : 0 } : emptyRound();
+  return { turn: whole(save?.turn) ? save.turn : 0, words, round };
+}
+
+// Gana lo más reciente de cada palabra; si no se sabe, lo que más avance tenga.
+// El orden da igual: mergeSaves(a, b) equivale a mergeSaves(b, a).
+const newer = (a, b) => {
+  for (const i of [2, 0, 1]) if (a[i] !== b[i]) return a[i] > b[i] ? a : b;
+  return a;
+};
+export function mergeSaves(a, b) {
+  const x = cleanSave(a), y = cleanSave(b);
+  const words = { ...x.words };
+  for (const [word, entry] of Object.entries(y.words)) {
+    words[word] = Object.hasOwn(words, word) ? newer(words[word], entry) : entry;
+  }
+  const order = r => [r.streak, r.done, r.at];
+  const round = newer(order(x.round), order(y.round));
+  return { turn: Math.max(x.turn, y.turn), words, round: { streak: round[0], done: round[1], at: round[2] } };
+}
+
+export function sameSave(a, b) {
+  const x = cleanSave(a), y = cleanSave(b);
+  const keys = Object.keys(x.words);
+  return x.turn === y.turn && keys.length === Object.keys(y.words).length
+    && keys.every(k => String(x.words[k]) === String(y.words[k]))
+    && ['done', 'streak', 'at'].every(k => x.round[k] === y.round[k]);
 }
 
 export const learnedCount = (words, progress) =>

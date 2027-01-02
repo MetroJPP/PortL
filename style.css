@@ -190,6 +190,13 @@ main { flex: 1; display: flex; flex-direction: column; }
   justify-content: space-between;
   gap: var(--gap);
 }
+.saved {
+  position: absolute;
+  inset: auto 0 calc(24px + env(safe-area-inset-bottom));
+  padding-inline: inherit;
+  font-size: var(--small);
+  opacity: .75;
+}
 .after .quiet { font-size: var(--small); }
 
 .stones { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
