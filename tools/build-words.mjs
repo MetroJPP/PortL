@@ -12,6 +12,8 @@ const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const rank = new Map();
 readFileSync(frequencyFile, 'utf8').split('\n').forEach((line, i) => {
   const word = line.split(' ')[0];
+  // La lista trae «sœur» y «soeur» por separado: son la misma palabra.
+  if (word.includes('oe')) { const joined = word.replace('oe', 'œ'); if (!rank.has(joined)) rank.set(joined, i + 1); }
   if (word && !rank.has(word)) rank.set(word, i + 1);
 });
 
@@ -33,8 +35,42 @@ for (const line of readFileSync(new URL(`data/${course}.txt`, root), 'utf8').spl
   }
 }
 
-const list = [...words.values()].sort((a, b) => a.rank - b.rank).slice(0, TOTAL);
+const top = [...words.values()].sort((a, b) => a.rank - b.rank).slice(0, TOTAL);
 for (const [why, items] of Object.entries(skipped)) console.log(`${why} (${items.length}): ${items.join(', ')}`);
-console.log(`candidatas: ${words.size}, elegidas: ${list.length}, último puesto: ${list.at(-1).rank}`);
-if (list.length < TOTAL) { console.error(`Faltan ${TOTAL - list.length} palabras`); process.exit(1); }
+console.log(`candidatas: ${words.size}, elegidas: ${top.length}, último puesto: ${top.at(-1).rank}`);
+
+const problems = [];
+if (top.length < TOTAL) problems.push(`faltan ${TOTAL - top.length} palabras`);
+
+// Frases de ejemplo: data/<curso>.frases.txt, una por línea: palabras|frase|traducción
+const inside = (text, word) => new RegExp(`(?<![\\p{L}-])${word}(?![\\p{L}-])`, 'iu').test(text);
+const sentences = new Map();
+for (const line of readFileSync(new URL(`data/${course}.frases.txt`, root), 'utf8').split('\n')) {
+  if (!line.trim() || line.startsWith('#')) continue;
+  const [targets, text, translation] = line.split('|');
+  for (const word of targets.split(',')) {
+    if (!translation || !inside(text, word)) problems.push(`frase sin «${word}»: ${line}`);
+    else if (!sentences.has(word)) sentences.set(word, [text, translation]);
+  }
+}
+
+// Orden de presentación, en tandas de 10: 5 de un tema y 5 de las más frecuentes.
+const themes = readFileSync(new URL('data/temas.txt', root), 'utf8').split('\n')
+  .map(line => line.split('|')).filter(([id]) => id === course)
+  .map(([, name, list]) => ({ name, words: list.split(' ') }));
+const left = new Map(top.map(w => [w.word, w]));
+const order = [];
+const introduce = (word, theme) => { order.push({ ...left.get(word), ...(theme && { theme }) }); left.delete(word); };
+for (let turn = 0; left.size; turn++) {
+  const theme = themes[turn % themes.length];
+  for (const word of [...left.keys()].slice(0, 5)) introduce(word);
+  for (const word of theme.words.filter(w => left.has(w)).slice(0, 5)) introduce(word, theme.name);
+}
+const list = order.map(({ word, answer, also, group, rank: place, theme }) => {
+  const [text, translation] = sentences.get(word) ?? [];
+  if (!text) problems.push(`sin frase: ${word}`);
+  return { word, answer, also, group, rank: place, theme, text, translation };
+});
+
+if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 writeFileSync(new URL(`data/${course}.json`, root), '[\n' + list.map(w => JSON.stringify(w)).join(',\n') + '\n]\n');

@@ -1,6 +1,9 @@
 import { animate, celebrate, sounds, vibrate } from './effects.js';
 import { createCloud } from './cloud.js';
-import { LEARNED, emptyProgress, learnedCount, makeOptions, mergeSaves, nextWord, record } from './quiz.js';
+import {
+  LEARNED, checkTyped, emptyProgress, exercise, learnedCount, makeOptions, mergeSaves,
+  nextStep, record, recordLesson, seenCount, shuffle, splitSentence,
+} from './quiz.js';
 
 // Para añadir otro idioma: su lista en data/ y una línea aquí.
 const COURSES = [
@@ -45,11 +48,19 @@ let effects = readSwitch('portl:efectos');
 let course = COURSES[0];
 try { course = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)) ?? course; } catch { /* ídem */ }
 let words = [];
+let lessons = [];
 let progress = emptyProgress();
 let round = { done: 0, streak: 0, at: 0 };
 let beforeMiss = null; // para poder anular un fallo
-let current = null;
+let current = null; // palabra en pantalla; null durante una lección
+let mode = 'leer'; // 'leer', 'oír' o 'escribir'
+let lesson = null; // { data, index, misses } durante una lección
 let answered = false;
+let onNext = () => {};
+let onUndo = () => {};
+let spoken = ''; // lo que dice el botón de escuchar
+let touched = false; // el iPhone no deja sonar nada hasta el primer toque
+let muted = false; // «Ahora no puedo oír»
 let waveX = 0;
 let nextTimer = 0;
 
@@ -75,93 +86,205 @@ const cloud = createCloud({
 const toCloud = () => cloud.save(course.id, { ...progress, round });
 
 function showScore() {
-  $('score').textContent = `${learnedCount(words, progress)} de ${words.length} aprendidas`;
+  const learned = learnedCount(words, progress);
+  $('score').textContent = `${learned} aprendidas, ${seenCount(words, progress) - learned} en repaso`;
   $('streak').textContent = round.streak > 1 ? `Racha de ${round.streak}` : '';
   $('round').setAttribute('aria-valuenow', round.done);
   [...$('round').children].forEach((stone, i) => stone.classList.toggle('done', i < round.done));
 }
 
+const element = (tag, text, className) => {
+  const made = document.createElement(tag);
+  if (text) made.textContent = text;
+  if (className) made.className = className;
+  if (tag === 'button') made.type = 'button';
+  return made;
+};
+
+// Decide la app: repaso, palabra nueva o lección.
 function ask() {
+  clearTimeout(nextTimer);
   if (round.done >= ROUND) { round = { ...round, done: 0, at: Date.now() }; saveRound(); showScore(); }
-  current = nextWord(words, progress, current?.word);
-  answered = false;
+  const step = nextStep(words, lessons, progress, current?.word);
   beforeMiss = null;
-  $('word').textContent = current.word;
-  $('word').style.setProperty('--letters', Math.max(current.word.length, 3));
+  if (step.lesson) startLesson(step.lesson, step.review);
+  else askWord(step.word);
+}
+
+// Pinta la parte de arriba. `title` es lo grande; `sentence` y `translation`, la frase.
+function showTop({ hint = '', title, big = true, foreign = true, sentence = [], translation = '', hidden = false }) {
+  $('hint').textContent = hint;
+  $('word').textContent = title;
+  $('word').lang = foreign ? course.voice : 'es';
+  $('word').classList.toggle('phrase', !big);
+  $('word').style.setProperty('--letters', Math.max(title.length, 3));
   animate($('word'), [{ transform: 'translateY(28px) scale(.9)' }, { transform: 'none' }], 600);
-  $('feedback').textContent = '¿Qué significa?';
-  $('after').hidden = true;
-  $('saved').hidden = false;
-  $('options').replaceChildren(...makeOptions(words, current).map(text => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = text;
+  const [before, middle, after] = sentence;
+  $('sentence').replaceChildren(...(middle ? [before, element('b', middle), after] : []));
+  $('sentence').lang = course.voice;
+  $('translation').textContent = translation;
+  for (const id of ['sentence', 'translation']) $(id).classList.toggle('unseen', hidden === true || hidden === id);
+}
+
+function showBottom(feedback, content, buttons = null) {
+  answered = false;
+  $('feedback').textContent = feedback;
+  $('options').replaceChildren(...content);
+  $('saved').hidden = Boolean(buttons);
+  $('after').hidden = !buttons;
+  if (buttons) setButtons(buttons);
+}
+
+// Como mucho dos botones abajo: el discreto y el principal.
+function setButtons({ quiet, onQuiet, main, onMain, focus = true }) {
+  $('after').hidden = false;
+  $('saved').hidden = true;
+  $('undo').hidden = !quiet;
+  $('undo').textContent = quiet ?? '';
+  onUndo = onQuiet;
+  $('next').hidden = !main;
+  $('next').textContent = main ?? '';
+  onNext = onMain;
+  if (main && focus) $('next').focus({ preventScroll: true });
+}
+
+function optionButtons(texts, rightText, onAnswer) {
+  return texts.map(text => {
+    const button = element('button', text);
     button.dataset.answer = text;
-    button.addEventListener('click', () => answer(button));
+    button.addEventListener('click', () => {
+      if (answered) return;
+      answered = true;
+      for (const b of $('options').children) {
+        b.setAttribute('aria-disabled', 'true');
+        if (b.dataset.answer === rightText) mark(b, 'right', 'Correcta');
+      }
+      const right = text === rightText;
+      if (!right) mark(button, 'wrong', 'Tu respuesta');
+      onAnswer(right, button);
+    });
     return button;
-  }));
-  if (autoPlay) say(current.word);
+  });
 }
 
 function mark(button, className, label) {
   button.classList.add(className);
-  const note = document.createElement('span');
-  note.textContent = label;
-  button.append(note);
+  button.append(element('span', label));
 }
 
-function answer(button) {
-  if (answered) return;
-  answered = true;
-  const right = button.dataset.answer === current.answer;
-  const before = { entry: progress.words[current.word], round };
-  progress = record(progress, current.word, right);
-  round = right
-    ? { done: round.done + 1, streak: round.streak + 1, at: Date.now() }
-    : { ...round, streak: 0, at: Date.now() };
-  save();
-  saveRound();
-  showScore();
-  for (const b of $('options').children) {
-    b.setAttribute('aria-disabled', 'true');
-    if (b.dataset.answer === current.answer) mark(b, 'right', 'Correcta');
+// --- Palabras ---
+
+function askWord(word) {
+  current = word;
+  lesson = null;
+  mode = exercise(word, progress, canSpeak && autoPlay && touched && !muted);
+  drawWord();
+}
+
+function drawWord() {
+  const word = current;
+  const isNew = !progress.words[word.word];
+  const sentence = splitSentence(word);
+  spoken = word.word;
+  $('listen').hidden = !canSpeak || mode === 'escribir';
+  $('listen').classList.toggle('loud', mode === 'oír');
+  if (mode === 'escribir') {
+    sentence[1] = '_'.repeat(Math.min(word.word.length, 12));
+    showTop({ hint: 'Escríbela', title: word.answer, foreign: false, sentence, translation: word.translation });
+    showBottom(`¿Cómo se dice? Empieza por «${word.word[0]}»`, [typingForm()], {
+      quiet: 'No lo sé', onQuiet: () => answerTyped(''), main: 'Comprobar', onMain: () => $('typing').requestSubmit(), focus: false,
+    });
+    return;
   }
+  if (mode === 'oír') showTop({ hint: 'Solo oído', title: 'Escucha', foreign: false, sentence, translation: word.translation, hidden: true });
+  else {
+    const hint = isNew ? `Palabra nueva${word.theme ? `: ${word.theme.toLowerCase()}` : ''}` : '';
+    showTop({ hint, title: word.word, sentence, translation: word.translation, hidden: 'translation' });
+  }
+  const options = makeOptions(words, word, { heard: mode === 'oír' });
+  showBottom('¿Qué significa?', optionButtons(options, word.answer, answerWord), mode === 'oír' && {
+    quiet: 'Ahora no puedo oír',
+    onQuiet() { if (!answered) { muted = true; mode = 'leer'; drawWord(); } },
+  });
+  if (mode === 'oír' || autoPlay) say(spoken);
+}
+
+function typingForm() {
+  const form = element('form');
+  form.id = 'typing';
+  const input = element('input');
+  input.id = 'typed';
+  Object.assign(input, { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, lang: course.voice, enterKeyHint: 'done' });
+  input.setAttribute('autocorrect', 'off');
+  input.setAttribute('aria-labelledby', 'feedback');
+  form.append(input);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (input.value.trim()) answerTyped(input.value);
+    else input.focus();
+  });
+  return form;
+}
+
+function answerTyped(typed) {
+  if (answered) return;
+  const input = $('typed');
+  const result = typed ? checkTyped(typed, current, words) : 'mal';
+  if (result === 'otra') {
+    $('feedback').textContent = `También vale, pero busco otra que empieza por «${current.word[0]}»`;
+    input.select();
+    return;
+  }
+  answered = true;
+  input.readOnly = true;
+  input.blur();
+  if (!typed) input.value = current.word;
+  input.className = typed && result === 'mal' ? 'wrong' : 'right';
+  answerWord(result !== 'mal', input, result === 'tilde' ? `¡Bien! Con su tilde: ${current.word}` : '');
+}
+
+function answerWord(right, target, praise) {
+  const word = current;
+  const wasNew = !progress.words[word.word];
+  const before = { entry: progress.words[word.word], round };
+  progress = record(progress, word.word, right);
+  score(right);
+
+  // Con la respuesta ya dada, se ve todo: la palabra, su frase y la traducción.
+  if (mode !== 'leer') {
+    $('word').textContent = word.word;
+    $('word').lang = course.voice;
+    $('word').style.setProperty('--letters', Math.max(word.word.length, 3));
+  }
+  const [start, middle, end] = splitSentence(word);
+  $('sentence').replaceChildren(start, element('b', middle), end);
+  for (const id of ['sentence', 'translation']) $(id).classList.remove('unseen');
+  $('listen').hidden = !canSpeak;
+  $('listen').classList.remove('loud');
+  spoken = word.text;
+
   if (right) {
     toCloud();
-    celebrateRight(button);
+    const learned = progress.words[word.word][0] === LEARNED;
+    const pause = cheer(target, praise || (learned ? '¡Palabra aprendida!' : '¡Muy bien!'));
+    if (wasNew || praise) {
+      // La primera vez hay tiempo para leer la frase con calma.
+      if (autoPlay) nextTimer = setTimeout(() => say(word.text), 500);
+      setButtons({ main: 'Siguiente', onMain: ask });
+    } else {
+      $('after').hidden = true;
+      $('saved').hidden = false;
+      nextTimer = setTimeout(ask, pause);
+    }
   } else {
     beforeMiss = before; // el fallo se sube al seguir, por si se anula
-    mark(button, 'wrong', 'Tu respuesta');
-    $('feedback').textContent = `Casi. Significa «${current.answer}».`;
-    animate(button, [{ transform: 'translateX(-14px)' }, { transform: 'none' }], 500);
-    if (effects) { sounds.wrong(); vibrate([30, 60, 30]); }
-    $('after').hidden = false;
-    $('saved').hidden = true;
-    $('next').focus({ preventScroll: true });
+    sad(target, mode === 'escribir' ? `Se escribe «${word.word}».` : `Casi. Significa «${word.answer}».`);
+    if (autoPlay) nextTimer = setTimeout(() => say(word.text), 600);
+    setButtons({ quiet: 'No contar este fallo', onQuiet: undoMiss, main: 'Siguiente', onMain: () => { toCloud(); ask(); } });
   }
 }
 
-function celebrateRight(button) {
-  const roundDone = round.done >= ROUND;
-  const justLearned = progress.words[current.word][0] === LEARNED;
-  $('feedback').textContent = roundDone ? '¡Ronda completa!' : justLearned ? '¡Palabra aprendida!' : '¡Muy bien!';
-  animate(button, [{ transform: 'scale(.94)' }, { transform: 'none' }], 600);
-  animate($('round').children[round.done - 1], [{ transform: 'scaleY(2.6)' }, { transform: 'none' }], 700);
-  waveX -= 120;
-  $('wave').style.backgroundPositionX = `${waveX}px`;
-  if (roundDone) celebrate($('wave'));
-  if (effects) {
-    if (roundDone) sounds.round(); else sounds.right(round.streak);
-    vibrate(roundDone ? [20, 50, 20, 50, 40] : 15);
-  }
-  nextTimer = setTimeout(ask, roundDone ? 1700 : 900);
-}
-
-$('round').append(...Array.from({ length: ROUND }, () => document.createElement('i')));
-
-$('next').addEventListener('click', () => { if (effects) sounds.tap(); toCloud(); ask(); });
-
-$('undo').addEventListener('click', () => {
+function undoMiss() {
   if (!beforeMiss) return;
   const entries = { ...progress.words };
   if (beforeMiss.entry) entries[current.word] = beforeMiss.entry;
@@ -171,19 +294,113 @@ $('undo').addEventListener('click', () => {
   save();
   saveRound();
   showScore();
-  if (effects) sounds.tap();
   ask();
-  $('feedback').textContent = 'Fallo anulado. ¿Y esta?';
-});
+}
+
+// --- Lecciones: una explicación corta y tres preguntas ---
+
+function startLesson(data, review) {
+  current = null;
+  lesson = { data, index: 0, misses: 0 };
+  $('listen').hidden = true;
+  if (review) return askLesson();
+  showTop({ hint: 'Un minuto de gramática', title: data.title, big: false, foreign: false });
+  const examples = data.examples.map(([text, translation]) => {
+    const line = element(canSpeak ? 'button' : 'div', '', 'example');
+    const foreign = element('b', text);
+    foreign.lang = course.voice;
+    line.append(foreign, element('small', translation));
+    if (canSpeak) line.addEventListener('click', () => say(text));
+    return line;
+  });
+  showBottom('Así funciona', [...data.text.map(t => element('p', t)), ...examples], { main: 'Entendido', onMain: askLesson, focus: false });
+}
+
+function askLesson() {
+  const { data, index } = lesson;
+  const question = data.questions[index];
+  const [start, end] = question.prompt.split('___');
+  showTop({ hint: `${data.title} (${index + 1} de ${data.questions.length})`, title: `${start}____${end}`, big: false, translation: question.es });
+  $('listen').hidden = true;
+  const right = question.options[0];
+  showBottom('¿Qué falta?', optionButtons(shuffle(question.options), right, (ok, button) => {
+    const full = `${start}${right}${end}`.replace(/' /g, "'");
+    $('word').textContent = full;
+    spoken = full;
+    $('listen').hidden = !canSpeak;
+    if (autoPlay) say(full);
+    if (!ok) lesson.misses++;
+    const last = index === data.questions.length - 1;
+    const go = () => { lesson.index++; if (last) ask(); else askLesson(); };
+    if (last) {
+      progress = recordLesson(progress, data, lesson.misses < 2);
+      score(ok);
+      toCloud();
+    }
+    if (ok) {
+      const pause = last ? cheer(button, '¡Lección completa!') : (praiseOnly(button), 1800);
+      nextTimer = setTimeout(go, Math.max(pause, 1800));
+    } else {
+      sad(button, `Casi. Aquí va «${right}».`);
+      setButtons({ main: 'Siguiente', onMain: go });
+    }
+  }));
+}
+
+// --- Puntos, sonidos y animaciones ---
+
+function score(right) {
+  round = right
+    ? { done: round.done + 1, streak: round.streak + 1, at: Date.now() }
+    : { ...round, streak: 0, at: Date.now() };
+  save();
+  saveRound();
+  showScore();
+}
+
+function praiseOnly(target, text = '¡Muy bien!') {
+  $('feedback').textContent = text;
+  animate(target, [{ transform: 'scale(.94)' }, { transform: 'none' }], 600);
+  if (effects) { sounds.right(Math.max(round.streak, 1)); vibrate(15); }
+}
+
+// Devuelve cuánto esperar antes de seguir.
+function cheer(target, text) {
+  const roundDone = round.done >= ROUND;
+  $('feedback').textContent = roundDone ? '¡Ronda completa!' : text;
+  animate(target, [{ transform: 'scale(.94)' }, { transform: 'none' }], 600);
+  animate($('round').children[round.done - 1], [{ transform: 'scaleY(2.6)' }, { transform: 'none' }], 700);
+  waveX -= 120;
+  $('wave').style.backgroundPositionX = `${waveX}px`;
+  if (roundDone) celebrate($('wave'));
+  if (effects) {
+    if (roundDone) sounds.round(); else sounds.right(round.streak);
+    vibrate(roundDone ? [20, 50, 20, 50, 40] : 15);
+  }
+  return roundDone ? 1900 : 1500;
+}
+
+function sad(target, text) {
+  $('feedback').textContent = text;
+  animate(target, [{ transform: 'translateX(-14px)' }, { transform: 'none' }], 500);
+  if (effects) { sounds.wrong(); vibrate([30, 60, 30]); }
+}
+
+$('round').append(...Array.from({ length: ROUND }, () => document.createElement('i')));
+
+$('next').addEventListener('click', () => { if (effects && answered) sounds.tap(); onNext(); });
+$('undo').addEventListener('click', () => { if (effects && answered) sounds.tap(); onUndo(); });
+$('sentence').addEventListener('click', () => { if (current && mode !== 'escribir' || answered) say(current.text); });
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape') toggleSound(false);
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('select')) return;
-  if (/^[1-4]$/.test(e.key)) $('options').children[e.key - 1]?.click();
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('select, input')) return;
+  if (/^[1-4]$/.test(e.key)) $('options').querySelectorAll('button[data-answer]')[e.key - 1]?.click();
 });
 
 // Sin esto, el iPhone no muestra el hundido de los botones al tocarlos.
 document.addEventListener('touchstart', () => {}, { passive: true });
+addEventListener('click', () => { touched = true; }, { capture: true, once: true });
 
 function toggleSound(open) {
   $('sound-panel').hidden = !open;
@@ -213,13 +430,13 @@ function say(text) {
 }
 
 if (canSpeak) {
-  $('listen').hidden = false;
   $('auto').setAttribute('aria-checked', autoPlay);
-  $('listen').addEventListener('click', () => current && say(current.word));
+  $('listen').addEventListener('click', () => spoken && say(spoken));
   $('auto').addEventListener('click', () => {
     autoPlay = !autoPlay;
+    muted = false;
     setSwitch('auto', 'portl:audio-inicio', autoPlay);
-    if (autoPlay && current) say(current.word);
+    if (autoPlay && spoken && !$('listen').hidden) say(spoken);
     else speechSynthesis.cancel();
   });
   // El iPhone no deja hablar a la página hasta el primer toque: una voz muda en ese toque
@@ -238,21 +455,26 @@ async function openCourse(chosen) {
   clearTimeout(nextTimer);
   if (beforeMiss) { toCloud(); beforeMiss = null; }
   words = [];
+  lesson = null;
+  spoken = '';
   course = chosen;
   current = null;
   $('course').value = course.id;
-  $('word').lang = course.voice;
-  $('word').textContent = '…';
+  showTop({ title: '…' });
+  $('listen').hidden = true;
   $('score').textContent = $('streak').textContent = '';
   $('options').replaceChildren();
   $('after').hidden = true;
   $('feedback').textContent = 'Cargando palabras…';
   try {
-    const response = await fetch(`data/${chosen.id}.json`);
-    if (!response.ok) throw new Error(response.status);
-    const loaded = await response.json();
+    const [loaded, loadedLessons] = await Promise.all([chosen.id, `${chosen.id}.lecciones`].map(async name => {
+      const response = await fetch(`data/${name}.json`);
+      if (!response.ok) throw new Error(response.status);
+      return response.json();
+    }));
     if (course !== chosen) return; // se cambió de idioma mientras cargaba
     words = loaded;
+    lessons = loadedLessons;
     progress = load();
     round = loadRound();
     cloud.open(course.id, { ...progress, round });

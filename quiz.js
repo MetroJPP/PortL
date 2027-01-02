@@ -1,7 +1,11 @@
 // Lógica del juego, sin nada de pantalla.
-export const LEARNED = 2; // aciertos seguidos para contar una palabra como aprendida
-const INTERVALS = [3, 8, 60, 250, 5000]; // turnos hasta repetir, según aciertos seguidos
-const NEW_WINDOW = 15; // las nuevas salen al azar entre las 15 más frecuentes sin ver
+const DAY = 86400000;
+export const LEARNED = 3; // recordada al menos un día después: cuenta como aprendida
+const SOON = [3, 8]; // turnos hasta repetir con 0 y 1 aciertos seguidos
+const DAYS = [1, 3, 7, 16, 35, 90]; // días hasta repetir con 2, 3, 4… aciertos seguidos
+const NEW_WINDOW = 3; // las nuevas salen casi en orden, para que los temas vayan juntos
+const LESSON_WORDS = 8; // palabras vistas entre una lección nueva y la siguiente
+const LESSON_GAP = 12; // turnos mínimos entre dos lecciones
 
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 
@@ -16,21 +20,63 @@ export function shuffle(list, rnd = Math.random) {
 
 // progress = { turn, words: { palabra: [aciertosSeguidos, turnoEnQueToca, momento] } }
 // (las guardadas antes de tener cuenta no llevan momento)
+// Las lecciones van en el mismo sitio, con «#» delante: así se guardan y se juntan igual.
 export const emptyProgress = () => ({ turn: 0, words: {} });
 
-export function nextWord(words, progress, last, rnd = Math.random) {
-  const seen = words.filter(w => progress.words[w.word] && w.word !== last)
-    .sort((a, b) => progress.words[a.word][1] - progress.words[b.word][1]);
-  if (seen.length && progress.words[seen[0].word][1] <= progress.turn) return seen[0];
-  const fresh = words.filter(w => !progress.words[w.word]);
-  return fresh.length ? pick(fresh.slice(0, NEW_WINDOW), rnd) : seen[0];
+export const lessonKey = lesson => `#${lesson.id}`;
+
+const waitDays = streak => DAYS[Math.min(streak - SOON.length, DAYS.length - 1)] * DAY;
+const dueAt = entry => (entry[2] ?? 0) + waitDays(entry[0]);
+const byDays = entry => entry[0] >= SOON.length;
+
+// Decide qué toca: { lesson, review } o { word }.
+export function nextStep(words, lessons, progress, last, now = Date.now(), rnd = Math.random) {
+  const entry = w => progress.words[w.word];
+  const seen = words.filter(w => entry(w) && w.word !== last);
+
+  // 1. Lo recién visto o fallado, a los pocos turnos.
+  const soon = seen.filter(w => !byDays(entry(w))).sort((a, b) => entry(a)[1] - entry(b)[1]);
+  if (soon.length && entry(soon[0])[1] <= progress.turn) return { word: soon[0] };
+
+  // 2. Una lección corta de vez en cuando.
+  const done = lessons.filter(l => progress.words[lessonKey(l)]);
+  const lastLesson = Math.max(-LESSON_GAP, ...done.map(l => progress.words[lessonKey(l)][1]));
+  if (progress.turn - lastLesson >= LESSON_GAP) {
+    const fresh = lessons.find(l => !progress.words[lessonKey(l)]);
+    const known = words.filter(entry).length;
+    if (fresh && known >= LESSON_WORDS * (lessons.indexOf(fresh) + 1)) return { lesson: fresh, review: false };
+    const old = done.find(l => dueAt(progress.words[lessonKey(l)]) <= now);
+    if (old) return { lesson: old, review: true };
+  }
+
+  // 3. Repaso de otros días, con una nueva cada cuatro turnos.
+  const later = seen.filter(w => byDays(entry(w))).sort((a, b) => dueAt(entry(a)) - dueAt(entry(b)));
+  const fresh = words.filter(w => !entry(w) && w.word !== last);
+  const due = later.length && dueAt(entry(later[0])) <= now;
+  if (due && !(fresh.length && progress.turn % 4 === 3)) return { word: later[0] };
+  if (fresh.length) return { word: pick(fresh.slice(0, NEW_WINDOW), rnd) };
+  return { word: soon[0] ?? later[0] };
+}
+
+// Cada vez se pide un poco más: reconocer, oír, escribir.
+export function exercise(word, progress, canListen) {
+  const streak = progress.words[word.word]?.[0] ?? 0;
+  if (streak === 0) return 'leer';
+  if (canListen && streak % 2 === 1) return 'oír';
+  return streak === 1 || word.word.length < 3 ? 'leer' : 'escribir';
 }
 
 export function record(progress, word, right, now = Date.now()) {
   const streak = right ? (progress.words[word]?.[0] ?? 0) + 1 : 0;
   const turn = progress.turn + 1;
-  const wait = INTERVALS[Math.min(streak, INTERVALS.length - 1)];
-  return { turn, words: { ...progress.words, [word]: [streak, turn + wait, now] } };
+  return { turn, words: { ...progress.words, [word]: [streak, turn + (SOON[streak] ?? 0), now] } };
+}
+
+export function recordLesson(progress, lesson, passed, now = Date.now()) {
+  const key = lessonKey(lesson);
+  const streak = passed ? (progress.words[key]?.[0] ?? SOON.length - 1) + 1 : SOON.length;
+  const turn = progress.turn + 1;
+  return { turn, words: { ...progress.words, [key]: [streak, turn, now] } };
 }
 
 // Un guardado junta el avance y la ronda: { turn, words, round: { done, streak, at } }
@@ -77,23 +123,50 @@ export function sameSave(a, b) {
 
 export const learnedCount = (words, progress) =>
   words.filter(w => (progress.words[w.word]?.[0] ?? 0) >= LEARNED).length;
+export const seenCount = (words, progress) => words.filter(w => progress.words[w.word]).length;
 
 const meanings = w => [w.answer, ...w.also];
+const overlap = (a, b) => meanings(a).some(m => meanings(b).includes(m));
+export const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').toLowerCase();
+
+// Forma aproximada de cómo suena. Junta de más a propósito: solo sirve para no poner
+// «et» y «est», o «há» y «a», como opciones de la misma pregunta de escucha.
+export function soundKey(word) {
+  return plain(word).replace(/^h/, '').replace(/^c(?=[ei])/, 's')
+    .replace(/(ais|ait|aient|ai|ez|er|ee|ees|es|est|et|e)$/, 'e').replace(/e?aux?$/, 'o')
+    .replace(/[stxdpz]+$/, '').replace(/e$/, '').replace(/[stxdpz]+$/, '')
+    .replace(/[ae][nm]/g, 'an') || plain(word)[0];
+}
 
 // Cuatro traducciones: la buena y tres del mismo tipo que no puedan ser correctas.
-export function makeOptions(words, target, rnd = Math.random) {
+export function makeOptions(words, target, { heard = false } = {}, rnd = Math.random) {
   const chosen = [target];
-  const add = pool => {
-    for (const w of shuffle(pool, rnd)) {
+  const pool = heard ? words.filter(w => soundKey(w.word) !== soundKey(target.word)) : words;
+  const add = list => {
+    for (const w of shuffle(list, rnd)) {
       if (chosen.length === 4) return;
-      const clash = chosen.some(c => meanings(c).some(m => meanings(w).includes(m)));
-      if (!clash) chosen.push(w);
+      if (!chosen.some(c => overlap(c, w))) chosen.push(w);
     }
   };
-  const sameGroup = words.filter(w => w.group === target.group);
+  const sameGroup = pool.filter(w => w.group === target.group);
   // Misma terminación primero, para que el género o el plural no delaten la respuesta.
   add(sameGroup.filter(w => w.answer.at(-1) === target.answer.at(-1)));
   add(sameGroup);
-  add(words);
+  add(pool);
   return shuffle(chosen.map(w => w.answer), rnd);
+}
+
+// 'bien', 'tilde' (solo falla un acento), 'otra' (palabra correcta, pero no la que se pide) o 'mal'
+export function checkTyped(typed, target, words) {
+  const clean = typed.trim().toLowerCase().replace(/’/g, "'");
+  if (clean === target.word) return 'bien';
+  const other = words.find(w => w.word === clean);
+  if (other) return overlap(other, target) ? 'otra' : 'mal';
+  return plain(clean) === plain(target.word) ? 'tilde' : 'mal';
+}
+
+// Parte la frase alrededor de la palabra: [antes, palabra, después]
+export function splitSentence({ text, word }) {
+  const found = new RegExp(`(?<![\\p{L}-])${word}(?![\\p{L}-])`, 'iu').exec(text);
+  return [text.slice(0, found.index), found[0], text.slice(found.index + found[0].length)];
 }

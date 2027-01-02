@@ -1,0 +1,34 @@
+# Palabras que se presentan juntas. La app las va mezclando sola con las más frecuentes.
+# idioma | tema | palabras
+pt-es|Saludos|oi olá obrigado obrigada desculpe desculpa tchau adeus sim licença prazer parabéns
+pt-es|La familia|mãe pai filho filha irmão irmã pais filhos irmãos avó avô papai mamãe vovó vovô
+pt-es|Comer y beber|jantar almoço cerveja vinho leite chá pão queijo ovos bolo mel frango peixe fome sede prato copo garrafa faca
+pt-es|En casa|quarto cozinha banheiro porta janela chão parede cadeira chave chaves limpar arrumar fechar lixo lar
+pt-es|La ciudad|rua cidade loja igreja escola cinema prédio ponte ruas banheiro estação praia jardim
+pt-es|De viaje|viagem avião trem ônibus carro mala aeroporto férias estrada bilhete esquerda direita longe perto dirigir saída
+pt-es|El cuerpo|cabeça olhos mão mãos pé pés rosto braço perna costas coração dentes cabelo doente dor
+pt-es|El tiempo y el clima|hoje ontem amanhã noite manhã agora chuva neve vento verão inverno céu lua estrela gelo
+pt-es|Los números|dois duas quatro sete oito nove dez vinte primeiro primeira meio meia metade milhão
+pt-es|La gente|homem mulher criança menino menina garoto garota pessoa pessoas senhor senhora namorado namorada chefe colega
+pt-es|El trabajo|trabalho trabalhar emprego escritório reunião chefe advogado professor professora dinheiro computador conta ganhar
+pt-es|La ropa|roupa roupas sapatos casaco chapéu calças óculos bolsa bolso anel relógio
+pt-es|Los animales|cachorro cão cães cavalo cavalos pássaro porco animais peixe
+pt-es|Cómo te sientes|triste medo raiva feliz felizes louco nervoso cansado sono vergonha contente apaixonado sozinho orgulho
+pt-es|Describir cosas|novo nova velho velha bom boa ruim cheio vazio limpo sujo aberto fechado quente longo doce
+pt-es|Los colores|branco branca preto vermelho vermelha escuro cor
+pt-es|Acciones de cada día|acordar dormir ler escrever comprar andar sair voltar falar ouvir ajudar estudar
+fr-es|Saludos|bonjour salut merci bonsoir pardon désolé désolée oui bienvenue félicitations monsieur madame
+fr-es|La familia|père mère fils fille frère sœur parents enfants mari femme maman oncle tante grand-mère famille
+fr-es|Comer y beber|manger boire eau verre dîner déjeuner vin bière thé faim nourriture
+fr-es|En casa|maison chambre porte fenêtre lit table cuisine mur toilettes clé appartement portes
+fr-es|La ciudad|ville rue magasin église école banque marché quartier cour hôpital bureau
+fr-es|De viaje|voyage train voiture bateau route gauche droite loin près départ retour conduire sortie sac
+fr-es|El cuerpo|tête yeux main mains pied pieds bras dos cheveux visage nez bouche cœur malade douleur
+fr-es|El tiempo y el clima|aujourd'hui hier demain maintenant jour nuit matin soir semaine mois année heure soleil froid chaud
+fr-es|Los números|deux trois quatre cinq six sept huit neuf dix premier première moitié
+fr-es|La gente|homme femme enfant garçon fille gens ami amie jeune personnes amis docteur
+fr-es|El trabajo|travail travailler boulot bureau chef patron argent affaires gagner professeur médecin avocat
+fr-es|Cómo te sientes|heureux heureuse content contente peur colère honte fou amoureux calme seul inquiète rire
+fr-es|Describir cosas|nouveau nouvelle vieux vieille grand petit bon bonne mauvais plein vide propre sale ouvert cher long
+fr-es|Los colores|blanc noir rouge clair
+fr-es|Acciones de cada día|dormir lire écrire marcher parler écouter regarder acheter sortir rentrer ouvrir aider
