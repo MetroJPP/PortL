@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   checkTyped, emptyProgress, exercise, LEARNED, LIMIT, learnedCount, learningCount, lessonKey, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, resetLearning, sameSave, soundKey, splitSentence,
+  nextStep, record, recordLesson, recordSentence, resetLearning, sameSave, sentenceParts, soundKey, splitSentence,
 } from './quiz.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`data/${id}.json`, import.meta.url)));
 const words = read('pt-es');
 const lessons = read('pt-es.lecciones');
+const sentences = read('pt-es.oraciones');
 const DAY = 86400000;
 
 for (const id of ['pt-es', 'fr-es']) {
@@ -44,6 +45,18 @@ test(`${id}: las lecciones están completas`, () => {
   }
 });
 
+test(`${id}: las oraciones se arman solo con palabras de la lista`, () => {
+  const listed = new Set(words.map(w => w.word));
+  const all = read(`${id}.oraciones`);
+  assert.ok(all.length >= 200, String(all.length));
+  for (const s of all) {
+    const parts = sentenceParts(s);
+    assert.equal(parts.map(g => g.map(p => p.text).join('')).join(' '), s.text);
+    const asked = parts.flat().filter(p => p.word);
+    assert.ok(asked.length >= 3 && asked.every(p => listed.has(p.word)), s.text);
+  }
+});
+
 test(`${id}: al escuchar no hay dos opciones que suenen igual`, () => {
   for (const w of words) {
     const options = makeOptions(words, w, { heard: true });
@@ -72,7 +85,7 @@ test('una palabra fallada vuelve a los pocos turnos', () => {
   let p = record(emptyProgress(), 'não', false, T0);
   let last = 'não', gap = 0;
   for (;;) {
-    last = nextStep(words, [], p, last, T0).word.word;
+    last = nextStep(words, [], [], p, last, T0).word.word;
     if (last === 'não') break;
     p = record(p, last, true, T0);
     gap++;
@@ -83,7 +96,7 @@ test('una palabra fallada vuelve a los pocos turnos', () => {
 test('se aprende en la misma sesión y se repasa al día, a los 3 y a los 7 días', () => {
   const only = words.slice(0, 1), id = only[0].word;
   let p = emptyProgress(), now = T0;
-  const due = at => nextStep(words.slice(0, 2), [], { ...p, turn: 401 }, null, at).word.word === id;
+  const due = at => nextStep(words.slice(0, 2), [], [], { ...p, turn: 401 }, null, at).word.word === id;
   p = record(record(p, id, true, now), id, true, now);
   assert.equal(learnedCount(only, p), 0);
   p = record(p, id, true, now);
@@ -105,12 +118,19 @@ function play({ days, turns, every = Infinity, start = emptyProgress() }) {
   const log = { kinds: {}, lessons: [], firstLearned: 0, late: 0, over: 0 };
   for (let day = 0; day < days; day++, now += DAY) {
     for (let i = 0; i < turns; i++) {
-      const step = nextStep(words, lessons, p, last, now + i * 5000);
+      const step = nextStep(words, lessons, sentences, p, last, now + i * 5000);
       if (step.lesson) {
         const kind = step.review ? 'repasoLeccion' : 'leccion';
         log.kinds[kind] = (log.kinds[kind] ?? 0) + 1;
         log.lessons.push(p.turn);
         p = recordLesson(p, step.lesson, true, now);
+        last = null;
+        continue;
+      }
+      if (step.sentence) {
+        assert.ok(step.sentence.words.every(w => p.words[w][0] >= LEARNED));
+        (log.sentences ??= []).push({ turn: p.turn, learned: learnedCount(words, p), text: step.sentence.text });
+        p = recordSentence(p, now);
         last = null;
         continue;
       }
@@ -143,6 +163,8 @@ test('jugando cada día, con fallos, se avanza y no se olvida repasar', () => {
     return e?.[0] === LEARNED && r.now - e[2] > 4 * DAY;
   }).length;
   console.log(`# 60 días: ${learned} aprendidas, ${overdue} atrasadas, máximo en desarrollo ${r.over}`);
+  console.log(`# oraciones: ${r.sentences.length}, distintas ${new Set(r.sentences.map(s => s.text)).size}, la primera con ${r.sentences[0].learned} aprendidas`);
+  assert.ok(r.sentences.every((s, i) => !i || s.turn - r.sentences[i - 1].turn >= 8));
   assert.ok(learned >= 250, String(learned));
   assert.ok(overdue <= 10, String(overdue));
   assert.ok(r.kinds.leer && r.kinds['oír'] && r.kinds.escribir && r.kinds.leccion === 12 && r.kinds.repasoLeccion);
@@ -202,7 +224,7 @@ test('reiniciar vacía el desarrollo, respeta lo aprendido y no reaparece al sin
     assert.equal(learnedCount(words, merged), 1);
   }
   // Y se puede volver a aprender.
-  assert.equal(nextStep(words, [], after, null, T0 + 2000, () => 0).word.word, a);
+  assert.equal(nextStep(words, [], [], after, null, T0 + 2000, () => 0).word.word, a);
   const again = record(after, a, true, T0 + 3000);
   assert.equal(learningCount(words, mergeSaves({ ...before, round }, { ...again, round })), 1);
 });

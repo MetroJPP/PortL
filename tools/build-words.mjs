@@ -3,6 +3,7 @@
 // Listas usadas: FrequencyWords (OpenSubtitles 2018), content/2018/
 //   pt-es: pt_br/pt_br_50k.txt    fr-es: fr/fr_50k.txt
 import { readFileSync, writeFileSync } from 'node:fs';
+import { wordsIn } from '../quiz.js';
 
 const TOTAL = 1000;
 const [course, frequencyFile] = process.argv.slice(2);
@@ -72,5 +73,26 @@ const list = order.map(({ word, answer, also, group, rank: place, theme }) => {
   return { word, answer, also, group, rank: place, theme, text, translation };
 });
 
+// Oraciones para armar: las de data/<curso>.oraciones.txt y las de ejemplo que sirvan.
+// Se piden las palabras de la lista. Las demás salen ya puestas, y solo pueden ser estas:
+// se escriben como en español o son la forma corta de una palabra de la lista.
+const GIVEN = {
+  'pt-es': 'está de no que casa café para por este esta me se',
+  'fr-es': "la à un de en que tu me te se j' c' l' n' d' s' m' t' qu' café",
+}[course]?.split(' ') ?? [];
+const listed = new Set(list.map(w => w.word));
+const own = readFileSync(new URL(`data/${course}.oraciones.txt`, root), 'utf8').split('\n')
+  .filter(line => line.trim() && !line.startsWith('#')).map(line => line.split('|'));
+const build = new Map();
+for (const [text, translation] of [...own, ...sentences.values()]) {
+  const all = wordsIn(text);
+  const asked = all.filter(w => listed.has(w));
+  const fits = asked.length >= 3 && asked.length <= 7 && all.every(w => listed.has(w) || GIVEN.includes(w));
+  if (fits) build.set(text, { text, translation, words: [...new Set(asked)] });
+  else if (own.some(([t]) => t === text)) problems.push(`oración que no sirve: ${text}`);
+}
+console.log(`oraciones para armar: ${build.size}`);
+
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 writeFileSync(new URL(`data/${course}.json`, root), '[\n' + list.map(w => JSON.stringify(w)).join(',\n') + '\n]\n');
+writeFileSync(new URL(`data/${course}.oraciones.json`, root), '[\n' + [...build.values()].map(s => JSON.stringify(s)).join(',\n') + '\n]\n');

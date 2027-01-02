@@ -2,7 +2,7 @@ import { animate, celebrate, sounds, vibrate } from './effects.js';
 import { createCloud } from './cloud.js';
 import {
   LEARNED, checkTyped, emptyProgress, entryOf, exercise, learnedCount, learningCount, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, resetLearning, shuffle, splitSentence,
+  nextStep, record, recordLesson, recordSentence, resetLearning, sentenceParts, shuffle, splitSentence,
 } from './quiz.js';
 
 // Para añadir otro idioma: su lista en data/ y una línea aquí.
@@ -27,6 +27,7 @@ function save() {
 
 // Ronda y racha van aparte del avance de las palabras.
 const ROUND = 10;
+const SENTENCE_REST = 80; // turnos hasta poder repetir la misma oración
 function loadRound() {
   try {
     const saved = JSON.parse(localStorage.getItem(`portl:ronda:${course.id}`));
@@ -49,6 +50,8 @@ let course = COURSES[0];
 try { course = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)) ?? course; } catch { /* ídem */ }
 let words = [];
 let lessons = [];
+let sentences = [];
+const shown = new Map(); // oración: turno en que salió, para no repetirla enseguida
 let progress = emptyProgress();
 let round = { done: 0, streak: 0, at: 0 };
 let beforeMiss = null; // para poder anular un fallo
@@ -104,9 +107,11 @@ const element = (tag, text, className) => {
 function ask() {
   clearTimeout(nextTimer);
   if (round.done >= ROUND) { round = { ...round, done: 0, at: Date.now() }; saveRound(); showScore(); }
-  const step = nextStep(words, lessons, progress, current?.word);
+  const unseen = sentences.filter(s => !(progress.turn - shown.get(s.text) < SENTENCE_REST));
+  const step = nextStep(words, lessons, unseen, progress, current?.word);
   beforeMiss = null;
   if (step.lesson) startLesson(step.lesson, step.review);
+  else if (step.sentence) askSentence(step.sentence);
   else askWord(step.word);
 }
 
@@ -346,6 +351,83 @@ function askLesson() {
   }));
 }
 
+// --- Oraciones: ordenar palabras ya aprendidas ---
+
+function askSentence(data) {
+  current = null;
+  lesson = null;
+  shown.set(data.text, progress.turn);
+  $('listen').hidden = true;
+  showTop({ hint: 'Arma la oración', title: data.translation, big: false, foreign: false });
+
+  const line = element('div', '', 'line');
+  const tray = element('div', '', 'tray');
+  line.lang = tray.lang = course.voice;
+  const slots = [];
+  for (const group of sentenceParts(data)) {
+    const box = element('span');
+    for (const { text, word } of group) {
+      const piece = element(word ? 'button' : 'b', word ? '' : text);
+      box.append(piece);
+      if (!word) continue;
+      const slot = { piece, text, word, tile: null, fixed: false };
+      piece.className = 'slot';
+      piece.setAttribute('aria-label', 'Hueco');
+      piece.addEventListener('click', () => { if (!answered && !slot.fixed) put(slot, null); });
+      slots.push(slot);
+    }
+    line.append(box);
+  }
+  // Pone una ficha en un hueco, o la devuelve abajo.
+  const put = (slot, tile) => {
+    if (slot.tile) slot.tile.classList.remove('used');
+    slot.tile = tile;
+    tile?.classList.add('used');
+    slot.piece.textContent = tile?.textContent ?? '';
+    slot.piece.setAttribute('aria-label', tile?.textContent ?? 'Hueco');
+  };
+  const fix = slot => { slot.fixed = true; slot.piece.textContent = slot.text; slot.piece.classList.add('right'); };
+  const order = slots.map(s => s.word);
+  let mixed = shuffle(order);
+  if (mixed.join() === order.join()) mixed = [...order.slice(1), order[0]];
+  for (const word of mixed) {
+    const tile = element('button', word);
+    tile.addEventListener('click', () => {
+      const free = slots.find(s => !s.tile);
+      if (answered || !free) return;
+      put(free, tile);
+      animate(free.piece, [{ transform: 'translateY(14px)' }, { transform: 'none' }], 350);
+    });
+    tray.append(tile);
+  }
+
+  const finish = right => {
+    answered = true;
+    slots.forEach(fix);
+    tray.classList.add('unseen');
+    progress = recordSentence(progress);
+    score(right);
+    toCloud();
+    spoken = data.text;
+    $('listen').hidden = !canSpeak;
+    if (right) cheer(line, '¡Oración completa!'); else sad(line, 'Se dice así.');
+    if (autoPlay) nextTimer = setTimeout(() => say(data.text), 500);
+    setButtons({ main: 'Siguiente', onMain: ask });
+  };
+  const check = () => {
+    if (slots.some(s => !s.tile)) { $('feedback').textContent = 'Toca las palabras que faltan'; return; }
+    const wrong = slots.filter(s => s.tile.textContent !== s.word);
+    if (!wrong.length) return finish(true);
+    // Puede haber otro orden válido: no cuenta como fallo, se quedan las que encajan.
+    for (const s of slots) if (!s.fixed && !wrong.includes(s)) fix(s);
+    for (const s of wrong) put(s, null);
+    sad(line, 'Casi. Las verdes ya están en su sitio');
+  };
+  showBottom('Toca las palabras en orden', [line, tray], {
+    quiet: 'No lo sé', onQuiet: () => finish(false), main: 'Comprobar', onMain: check, focus: false,
+  });
+}
+
 // --- Puntos, sonidos y animaciones ---
 
 function score(right) {
@@ -389,7 +471,7 @@ $('round').append(...Array.from({ length: ROUND }, () => document.createElement(
 
 $('next').addEventListener('click', () => { if (effects && answered) sounds.tap(); onNext(); });
 $('undo').addEventListener('click', () => { if (effects && answered) sounds.tap(); onUndo(); });
-$('sentence').addEventListener('click', () => { if (current && mode !== 'escribir' || answered) say(current.text); });
+$('sentence').addEventListener('click', () => { if (current && (mode !== 'escribir' || answered)) say(current.text); });
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape') toggleSound(false);
@@ -490,14 +572,16 @@ async function openCourse(chosen) {
   $('after').hidden = true;
   $('feedback').textContent = 'Cargando palabras…';
   try {
-    const [loaded, loadedLessons] = await Promise.all([chosen.id, `${chosen.id}.lecciones`].map(async name => {
-      const response = await fetch(`data/${name}.json`);
+    const [loaded, loadedLessons, loadedSentences] = await Promise.all(['', '.lecciones', '.oraciones'].map(async name => {
+      const response = await fetch(`data/${chosen.id}${name}.json`);
       if (!response.ok) throw new Error(response.status);
       return response.json();
     }));
     if (course !== chosen) return; // se cambió de idioma mientras cargaba
     words = loaded;
     lessons = loadedLessons;
+    sentences = loadedSentences;
+    shown.clear();
     progress = load();
     round = loadRound();
     cloud.open(course.id, { ...progress, round });

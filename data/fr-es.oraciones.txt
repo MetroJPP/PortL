@@ -1,0 +1,80 @@
+# Oraciones para armar, hechas solo con palabras de la lista: frase|traducción
+# Se ordenan solas: cada una sale cuando todas sus palabras están aprendidas.
+Bonjour, il est le père ?|Buenos días, ¿él es el padre?
+Il est le frère.|Él es el hermano.
+Il est le fils.|Él es el hijo.
+Il n'est pas le père.|Él no es el padre.
+Le père et le fils.|El padre y el hijo.
+Le père et la mère.|El padre y la madre.
+Le frère et la fille.|El hermano y la chica.
+Il a une fille.|Él tiene una hija.
+Il a une mère.|Él tiene una madre.
+Vous et le frère.|Ustedes y el hermano.
+Ce n'est pas ça.|No es eso.
+C'est pour le père.|Es para el padre.
+C'est pour boire.|Es para beber.
+Ce verre est pour vous.|Este vaso es para ustedes.
+Elle est dans la maison.|Ella está en la casa.
+Il est dans le lit.|Él está en la cama.
+Elle est dans la chambre.|Ella está en la habitación.
+Nous et les fils.|Nosotros y los hijos.
+Je suis le frère.|Soy el hermano.
+Je suis dans la rue.|Estoy en la calle.
+Je suis avec elle.|Estoy con ella.
+Il est avec nous.|Él está con nosotros.
+Elle est avec mon frère.|Ella está con mi hermano.
+Mon père est dans le train.|Mi padre está en el tren.
+Mon frère a une voiture.|Mi hermano tiene un coche.
+J'ai une maison.|Tengo una casa.
+Je sais tout.|Lo sé todo.
+Je ne sais pas faire ça.|No sé hacer eso.
+Je veux manger.|Quiero comer.
+Je veux boire de l'eau.|Quiero beber agua.
+Je ne veux pas manger.|No quiero comer.
+Ils sont avec ma mère.|Ellos están con mi madre.
+Ils sont dans la voiture.|Ellos están en el coche.
+Il est ici aujourd'hui.|Él está aquí hoy.
+Ma mère est ici.|Mi madre está aquí.
+Ma fille est dans le bateau.|Mi hija está en el barco.
+Il fait tout pour moi.|Él hace todo por mí.
+Elle dit non.|Ella dice no.
+Mon père dit oui.|Mi padre dice sí.
+Tu es avec lui ?|¿Estás con él?
+Vous avez deux enfants.|Ustedes tienen dos hijos.
+Qui est cet homme ?|¿Quién es este hombre?
+Où est mon verre ?|¿Dónde está mi vaso?
+Où est la porte ?|¿Dónde está la puerta?
+Où sont les enfants ?|¿Dónde están los niños?
+Je vais à la maison.|Voy a casa.
+Je vais avec vous.|Voy con ustedes.
+Demain je vais travailler.|Mañana voy a trabajar.
+Je ne peux pas dire ça.|No puedo decir eso.
+Je peux parler avec lui ?|¿Puedo hablar con él?
+Je suis très heureux.|Estoy muy feliz.
+Elle est très contente.|Ella está muy contenta.
+Il a peur du noir.|Él tiene miedo a la oscuridad.
+J'ai peur pour lui.|Tengo miedo por él.
+La voiture est rouge.|El coche es rojo.
+Ma voiture est vieille.|Mi coche es viejo.
+Le bateau est très grand.|El barco es muy grande.
+Ils ont une nouvelle voiture.|Ellos tienen un coche nuevo.
+Ils ont trois enfants.|Ellos tienen tres hijos.
+Nous avons une voiture.|Tenemos un coche.
+Je veux aussi lire.|Yo también quiero leer.
+Il ne veut pas parler.|Él no quiere hablar.
+Pourquoi il ne parle pas ?|¿Por qué no habla?
+Alors, comment faire ?|Entonces, ¿cómo hacerlo?
+Je suis avec le chef.|Estoy con el jefe.
+C'est vraiment très bon.|Está realmente muy bueno.
+Ce n'est pas ton travail.|No es tu trabajo.
+Elle n'a jamais peur.|Ella nunca tiene miedo.
+Je veux voir la ville.|Quiero ver la ciudad.
+Je veux voir mes parents.|Quiero ver a mis padres.
+Ma sœur est au bureau.|Mi hermana está en la oficina.
+J'ai très faim.|Tengo mucha hambre.
+J'ai encore faim.|Todavía tengo hambre.
+Il est toujours avec ses enfants.|Siempre está con sus hijos.
+La clé est sur la table.|La llave está sobre la mesa.
+Le vin est dans la cuisine.|El vino está en la cocina.
+L'hôpital est près d'ici.|El hospital está cerca de aquí.
+La banque est loin.|El banco está lejos.

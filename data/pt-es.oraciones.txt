@@ -1,0 +1,79 @@
+# Oraciones para armar, hechas solo con palabras de la lista: frase|traducción
+# Se ordenan solas: cada una sale cuando todas sus palabras están aprendidas.
+Oi, você é o pai?|Hola, ¿tú eres el padre?
+Ele é um filho.|Él es un hijo.
+Ele não é o pai.|Él no es el padre.
+Ele é o irmão.|Él es el hermano.
+A mãe e o pai.|La madre y el padre.
+A filha e o filho.|La hija y el hijo.
+Eu com a mãe.|Yo con la madre.
+Ele e a filha.|Él y la hija.
+Não é isso.|No es eso.
+Isso é vinho.|Eso es vino.
+Isso não é leite.|Eso no es leche.
+Não é vinho, é cerveja.|No es vino, es cerveza.
+Ela não é a mãe.|Ella no es la madre.
+Ela é a filha do irmão.|Ella es la hija del hermano.
+A porta da cozinha.|La puerta de la cocina.
+A janela do quarto.|La ventana de la habitación.
+Ele tem um irmão.|Él tiene un hermano.
+Ela tem uma filha.|Ella tiene una hija.
+Você não tem cerveja.|No tienes cerveza.
+Meu pai tem uma loja.|Mi padre tiene una tienda.
+Meu irmão é muito bom.|Mi hermano es muy bueno.
+Minha mãe está na cozinha.|Mi madre está en la cocina.
+Minha mãe vai com ela.|Mi madre va con ella.
+Ele foi com meu pai.|Él fue con mi padre.
+Eu vou com você.|Voy contigo.
+Eu vou amanhã com ele.|Voy mañana con él.
+Hoje eu não vou.|Hoy no voy.
+Eu estou na escola.|Estoy en la escuela.
+Estou com meu filho.|Estoy con mi hijo.
+Eu não sei fazer isso.|No sé hacer eso.
+Agora eu sei tudo.|Ahora lo sé todo.
+Eu tenho um carro.|Tengo un coche.
+Não tenho mais leite.|No tengo más leche.
+Ontem eu estava com ela.|Ayer estaba con ella.
+A noite foi boa.|La noche fue buena.
+Meu quarto tem uma janela.|Mi habitación tiene una ventana.
+Ela quer mais vinho.|Ella quiere más vino.
+Quem é esse homem?|¿Quién es ese hombre?
+Ele quer um carro novo.|Él quiere un coche nuevo.
+Eu quero ler.|Quiero leer.
+Eu quero falar com você.|Quiero hablar contigo.
+Eu também quero sair.|Yo también quiero salir.
+Não posso sair hoje.|No puedo salir hoy.
+Posso ficar com você?|¿Puedo quedarme contigo?
+Eu sou o pai dele.|Soy el padre de él.
+Eles são meus irmãos.|Ellos son mis hermanos.
+Onde está minha roupa?|¿Dónde está mi ropa?
+Onde está o meu chapéu?|¿Dónde está mi sombrero?
+O cachorro é preto.|El perro es negro.
+O carro dele é vermelho.|Su coche es rojo.
+Meu casaco é branco.|Mi abrigo es blanco.
+Temos uma reunião amanhã.|Tenemos una reunión mañana.
+Ela disse a verdade.|Ella dijo la verdad.
+Ele não disse a verdade.|Él no dijo la verdad.
+Quero um café com leite.|Quiero un café con leche.
+Quero pão com queijo.|Quiero pan con queso.
+Eu preciso sair agora.|Necesito salir ahora.
+Eu preciso de você.|Te necesito.
+Ela ainda está no trem.|Ella todavía está en el tren.
+Já é noite.|Ya es de noche.
+Hoje não há trem.|Hoy no hay tren.
+Ela tem medo do cachorro.|Ella tiene miedo del perro.
+Eu acho que sim.|Creo que sí.
+A igreja é muito velha.|La iglesia es muy vieja.
+A cidade tem uma ponte.|La ciudad tiene un puente.
+Meus filhos estão na escola.|Mis hijos están en la escuela.
+Minha avó faz pão.|Mi abuela hace pan.
+Você pode falar mais?|¿Puedes hablar más?
+Talvez ele tenha medo.|Quizás él tenga miedo.
+Eles vão de avião.|Ellos van en avión.
+Ela sempre diz isso.|Ella siempre dice eso.
+Alguém está na porta.|Alguien está en la puerta.
+Hoje eu vou trabalhar.|Hoy voy a trabajar.
+Não quero trabalhar amanhã.|No quiero trabajar mañana.
+O homem tem quatro filhos.|El hombre tiene cuatro hijos.
+A menina quer leite.|La niña quiere leche.
+O menino quer um cavalo.|El niño quiere un caballo.

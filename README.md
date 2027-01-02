@@ -7,6 +7,7 @@ Para aprender portugués de Brasil o francés desde el español. Se abre y se ap
 - Como máximo 16 palabras en desarrollo a la vez. Con el cupo lleno no entran nuevas, y cada una que se aprende deja sitio a otra.
 - Cuenta como aprendida con tres aciertos seguidos: reconocerla, entenderla de oído y escribirla. Después se repasa a los 1, 3, 7, 16, 35 y 90 días. Si se falla, vuelve a desarrollo.
 - «Ajustes > Reiniciar desarrollo» vuelve nuevas las palabras en desarrollo del idioma actual, sin tocar las aprendidas.
+- Cada cierto tiempo se arma una oración a partir de su traducción, solo con palabras ya aprendidas. Las que se escriben igual en español («está», «la») y las contracciones francesas («j'») salen ya puestas.
 - 12 mini lecciones de gramática por idioma, que aparecen solas y también se repasan.
 - Todo suena. En «Ajustes» se apagan por separado el audio (y los ejercicios de oído) y los efectos.
 - Rondas de 10 aciertos, racha y opción de anular un fallo.
@@ -18,7 +19,7 @@ Es una web estática, sin instalación: `npm start` y abrir http://localhost:800
 
 ## Las palabras
 
-Se editan a mano, por curso: `data/<curso>.txt` (traducciones), `data/<curso>.frases.txt` (frases), `data/<curso>.lecciones.json` (lecciones, con la respuesta correcta siempre primero) y `data/temas.txt` (temas de todos los idiomas). Para regenerar los `.json`:
+Se editan a mano, por curso: `data/<curso>.txt` (traducciones), `data/<curso>.frases.txt` (frases), `data/<curso>.oraciones.txt` (oraciones para armar), `data/<curso>.lecciones.json` (lecciones, con la respuesta correcta siempre primero) y `data/temas.txt` (temas de todos los idiomas). Para regenerar los otros `.json`:
 
     node tools/build-words.mjs pt-es pt_br_50k.txt
     node tools/build-words.mjs fr-es fr_50k.txt
