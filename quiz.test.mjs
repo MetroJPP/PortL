@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   checkTyped, emptyProgress, exercise, LEARNED, LIMIT, learnedCount, learningCount, lessonKey, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, sameSave, soundKey, splitSentence,
+  nextStep, record, recordLesson, resetLearning, sameSave, soundKey, splitSentence,
 } from './quiz.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`data/${id}.json`, import.meta.url)));
@@ -186,4 +186,23 @@ test('al juntar dos dispositivos gana lo más reciente y nada se pierde', () => 
   assert.ok(sameSave(all, mergeSaves(all, all)));
   assert.ok(sameSave(mergeSaves(null, viejo), viejo));
   assert.deepEqual(mergeSaves({ words: { x: 'mal' }, turn: -1 }, null), { turn: 0, words: {}, round: { done: 0, streak: 0, at: 0 } });
+});
+
+test('reiniciar vacía el desarrollo, respeta lo aprendido y no reaparece al sincronizar', () => {
+  const [a, b, c] = words.map(w => w.word);
+  const before = { turn: 20, words: { [a]: [2, 25, T0], [b]: [0, 23, 0], [c]: [4, 19, T0], '#x': [3, 5, T0] } };
+  const after = resetLearning(words, before, T0 + 1000);
+  assert.equal(learningCount(words, after), 0);
+  assert.equal(learnedCount(words, after), 1);
+  assert.deepEqual(after.words['#x'], before.words['#x']);
+  assert.equal(exercise(words[0], after, true), 'leer');
+  const round = { done: 0, streak: 0, at: 0 };
+  for (const merged of [mergeSaves({ ...before, round }, { ...after, round }), mergeSaves({ ...after, round }, { ...before, round })]) {
+    assert.equal(learningCount(words, merged), 0);
+    assert.equal(learnedCount(words, merged), 1);
+  }
+  // Y se puede volver a aprender.
+  assert.equal(nextStep(words, [], after, null, T0 + 2000, () => 0).word.word, a);
+  const again = record(after, a, true, T0 + 3000);
+  assert.equal(learningCount(words, mergeSaves({ ...before, round }, { ...again, round })), 1);
 });

@@ -24,6 +24,24 @@ export function shuffle(list, rnd = Math.random) {
 // Las lecciones van en el mismo sitio, con «#» delante: así se guardan y se juntan igual.
 export const emptyProgress = () => ({ turn: 0, words: {} });
 
+// Una palabra reiniciada guarda [0, 0, momento] en vez de borrarse: si se borrara,
+// volvería al sincronizar con la cuenta o con otro dispositivo.
+const wasReset = entry => entry[0] === 0 && entry[1] === 0;
+export function entryOf(progress, { word }) {
+  const entry = progress.words[word];
+  return entry && !wasReset(entry) ? entry : undefined;
+}
+
+// Las palabras en desarrollo vuelven a ser nuevas. Lo aprendido y las lecciones no cambian.
+export function resetLearning(words, progress, now = Date.now()) {
+  const entries = { ...progress.words };
+  for (const w of words) {
+    const entry = entryOf(progress, w);
+    if (entry && entry[0] < LEARNED) entries[w.word] = [0, 0, Math.max(now, (entry[2] ?? 0) + 1)];
+  }
+  return { ...progress, words: entries };
+}
+
 export const lessonKey = lesson => `#${lesson.id}`;
 
 const waitDays = streak => DAYS[Math.min(Math.max(streak - LEARNED, 0), DAYS.length - 1)] * DAY;
@@ -32,7 +50,7 @@ const byDays = entry => entry[0] >= LEARNED;
 
 // Decide qué toca: { lesson, review } o { word }.
 export function nextStep(words, lessons, progress, last, now = Date.now(), rnd = Math.random) {
-  const entry = w => progress.words[w.word];
+  const entry = w => entryOf(progress, w);
   const seen = words.filter(w => entry(w) && w.word !== last);
 
   const soon = seen.filter(w => !byDays(entry(w))).sort((a, b) => entry(a)[1] - entry(b)[1]);
@@ -69,7 +87,7 @@ export function nextStep(words, lessons, progress, last, now = Date.now(), rnd =
 
 // Cada vez se pide un poco más: reconocer, oír, escribir.
 export function exercise(word, progress, canListen) {
-  const streak = progress.words[word.word]?.[0] ?? 0;
+  const streak = entryOf(progress, word)?.[0] ?? 0;
   if (streak === 0) return 'leer';
   if (canListen && streak % 2 === 1) return 'oír';
   return streak === 1 || word.word.length < 3 ? 'leer' : 'escribir';
@@ -133,7 +151,7 @@ export function sameSave(a, b) {
 export const learnedCount = (words, progress) =>
   words.filter(w => (progress.words[w.word]?.[0] ?? 0) >= LEARNED).length;
 export const learningCount = (words, progress) =>
-  words.filter(w => progress.words[w.word]?.[0] < LEARNED).length;
+  words.filter(w => entryOf(progress, w)?.[0] < LEARNED).length;
 
 const meanings = w => [w.answer, ...w.also];
 const overlap = (a, b) => meanings(a).some(m => meanings(b).includes(m));

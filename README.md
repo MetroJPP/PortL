@@ -6,8 +6,9 @@ Para aprender portugués de Brasil o francés desde el español. Se abre y se ap
 - Cada palabra se pide de forma distinta según avanza: reconocerla, entenderla de oído y escribirla.
 - Como máximo 16 palabras en desarrollo a la vez. Con el cupo lleno no entran nuevas, y cada una que se aprende deja sitio a otra.
 - Cuenta como aprendida con tres aciertos seguidos: reconocerla, entenderla de oído y escribirla. Después se repasa a los 1, 3, 7, 16, 35 y 90 días. Si se falla, vuelve a desarrollo.
+- «Ajustes > Reiniciar desarrollo» vuelve nuevas las palabras en desarrollo del idioma actual, sin tocar las aprendidas.
 - 12 mini lecciones de gramática por idioma, que aparecen solas y también se repasan.
-- Todo suena. En «Sonido» se apagan por separado el audio (y los ejercicios de oído) y los efectos.
+- Todo suena. En «Ajustes» se apagan por separado el audio (y los ejercicios de oído) y los efectos.
 - Rondas de 10 aciertos, racha y opción de anular un fallo.
 - El progreso se guarda solo, separado por idioma: en la cuenta de quien juega dentro de claude.ai (`cloud.js`) y siempre en el navegador. Si se juega en dos dispositivos, los avances se suman.
 

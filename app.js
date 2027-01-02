@@ -1,8 +1,8 @@
 import { animate, celebrate, sounds, vibrate } from './effects.js';
 import { createCloud } from './cloud.js';
 import {
-  LEARNED, checkTyped, emptyProgress, exercise, learnedCount, learningCount, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, shuffle, splitSentence,
+  LEARNED, checkTyped, emptyProgress, entryOf, exercise, learnedCount, learningCount, makeOptions, mergeSaves,
+  nextStep, record, recordLesson, resetLearning, shuffle, splitSentence,
 } from './quiz.js';
 
 // Para añadir otro idioma: su lista en data/ y una línea aquí.
@@ -182,7 +182,7 @@ function askWord(word) {
 
 function drawWord() {
   const word = current;
-  const isNew = !progress.words[word.word];
+  const isNew = !entryOf(progress, word);
   const sentence = splitSentence(word);
   spoken = word.word;
   $('listen').hidden = !canSpeak || mode === 'escribir';
@@ -244,7 +244,7 @@ function answerTyped(typed) {
 
 function answerWord(right, target, praise) {
   const word = current;
-  const wasNew = !progress.words[word.word];
+  const wasNew = !entryOf(progress, word);
   const before = { entry: progress.words[word.word], round };
   progress = record(progress, word.word, right);
   score(right);
@@ -404,9 +404,33 @@ addEventListener('click', () => { touched = true; }, { capture: true, once: true
 function toggleSound(open) {
   $('sound-panel').hidden = !open;
   $('sound').setAttribute('aria-expanded', open);
+  askReset(false);
 }
 $('sound').addEventListener('click', () => toggleSound($('sound-panel').hidden));
 document.addEventListener('click', e => { if (!e.target.closest('.sound')) toggleSound(false); });
+
+// Dos toques: el primero explica qué pasará y el segundo lo hace.
+let confirming = false;
+function askReset(on) {
+  const count = learningCount(words, progress);
+  confirming = on;
+  $('reset').disabled = !count;
+  $('reset').classList.toggle('danger', on);
+  $('reset').textContent = on ? `Sí, reiniciar ${count}` : 'Reiniciar desarrollo';
+  $('reset-note').textContent = on
+    ? 'Volverán a ser nuevas. Las aprendidas no cambian.'
+    : count ? `${count} en desarrollo en ${course.name.toLowerCase()}` : 'No hay palabras en desarrollo';
+}
+$('reset').addEventListener('click', () => {
+  if (!confirming) return askReset(true);
+  progress = resetLearning(words, progress);
+  beforeMiss = null;
+  save();
+  showScore();
+  toCloud();
+  toggleSound(false);
+  if (current) ask(); // una lección a medias sigue donde estaba
+});
 
 function setSwitch(id, key, on) {
   $(id).setAttribute('aria-checked', on);
