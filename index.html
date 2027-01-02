@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PortL</title>
-<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. Aparece una palabra en el idioma elegido y se marca la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes de cada idioma, con audio y repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
+<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. Aparece una palabra en el idioma elegido y se marca la traducción correcta entre cuatro opciones. Incluye las 1000 palabras más frecuentes de cada idioma, con audio, rondas de 10 aciertos, racha y repaso de las falladas. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,22 +17,34 @@
     <span class="only-reader">Idioma que aprendes</span>
     <select id="course"></select>
   </label>
-  <p id="score"></p>
+  <div class="sound">
+    <button id="sound" class="quiet" type="button" aria-expanded="false" aria-controls="sound-panel">Sonido</button>
+    <div id="sound-panel" hidden>
+      <button id="auto" type="button" role="switch" aria-checked="true">Audio al inicio</button>
+      <button id="effects" type="button" role="switch" aria-checked="true">Efectos</button>
+    </div>
+  </div>
 </header>
 <main>
   <section class="word">
-    <h2 id="word">…</h2>
-    <div class="sound" id="sound" hidden>
-      <button id="auto" type="button" role="switch" aria-checked="true">Audio al inicio</button>
-      <button id="listen" type="button">Escuchar</button>
+    <div class="progress">
+      <div class="round" id="round" role="progressbar" aria-label="Aciertos de esta ronda" aria-valuemin="0" aria-valuemax="10"></div>
+      <p><span id="score"></span><span id="streak"></span></p>
     </div>
+    <h2 id="word">…</h2>
   </section>
   <div class="wave" id="wave" aria-hidden="true"></div>
   <section class="answers">
-    <div class="options" id="options" role="group" aria-label="¿Qué significa?"></div>
-    <div class="after">
+    <div class="question">
       <p id="feedback" role="status">¿Qué significa?</p>
-      <button id="next" type="button" hidden>Siguiente</button>
+      <button id="listen" class="quiet" type="button" aria-label="Escuchar la palabra" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.5 9a4.200 4.200 0 0 1 0 6M18 6.5a7.800 7.800 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="options" id="options" role="group" aria-labelledby="feedback"></div>
+    <div class="after" id="after" hidden>
+      <button id="undo" class="quiet" type="button">No contar este fallo</button>
+      <button id="next" class="main" type="button">Siguiente</button>
     </div>
   </section>
 </main>
