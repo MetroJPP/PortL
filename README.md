@@ -4,7 +4,8 @@ Para aprender portugués de Brasil o francés desde el español. Se abre y se ap
 
 - 1000 palabras frecuentes por idioma, cada una con una frase de ejemplo y su traducción. Los temas (familia, comida, viajes…) van mezclados entre las más usadas.
 - Cada palabra se pide de forma distinta según avanza: reconocerla, entenderla de oído y escribirla.
-- Repaso espaciado: a los 3 y 8 turnos, y después a los 1, 3, 7, 16, 35 y 90 días. Un fallo la devuelve al principio. Cuenta como aprendida cuando se recuerda otro día.
+- Como máximo 16 palabras en desarrollo a la vez. Con el cupo lleno no entran nuevas, y cada una que se aprende deja sitio a otra.
+- Cuenta como aprendida con tres aciertos seguidos: reconocerla, entenderla de oído y escribirla. Después se repasa a los 1, 3, 7, 16, 35 y 90 días. Si se falla, vuelve a desarrollo.
 - 12 mini lecciones de gramática por idioma, que aparecen solas y también se repasan.
 - Todo suena. En «Sonido» se apagan por separado el audio (y los ejercicios de oído) y los efectos.
 - Rondas de 10 aciertos, racha y opción de anular un fallo.

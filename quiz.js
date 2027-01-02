@@ -1,8 +1,9 @@
 // Lógica del juego, sin nada de pantalla.
 const DAY = 86400000;
-export const LEARNED = 3; // recordada al menos un día después: cuenta como aprendida
-const SOON = [3, 8]; // turnos hasta repetir con 0 y 1 aciertos seguidos
-const DAYS = [1, 3, 7, 16, 35, 90]; // días hasta repetir con 2, 3, 4… aciertos seguidos
+export const LEARNED = 3; // reconocida, entendida de oído y escrita, sin fallos en medio
+export const LIMIT = 16; // con tantas en desarrollo no entran palabras nuevas
+const SOON = [3, 5, 8]; // en desarrollo: turnos hasta repetir con 0, 1 y 2 aciertos seguidos
+const DAYS = [1, 3, 7, 16, 35, 90]; // aprendida: días hasta cada repaso
 const NEW_WINDOW = 3; // las nuevas salen casi en orden, para que los temas vayan juntos
 const LESSON_WORDS = 8; // palabras vistas entre una lección nueva y la siguiente
 const LESSON_GAP = 12; // turnos mínimos entre dos lecciones
@@ -25,18 +26,23 @@ export const emptyProgress = () => ({ turn: 0, words: {} });
 
 export const lessonKey = lesson => `#${lesson.id}`;
 
-const waitDays = streak => DAYS[Math.min(streak - SOON.length, DAYS.length - 1)] * DAY;
+const waitDays = streak => DAYS[Math.min(Math.max(streak - LEARNED, 0), DAYS.length - 1)] * DAY;
 const dueAt = entry => (entry[2] ?? 0) + waitDays(entry[0]);
-const byDays = entry => entry[0] >= SOON.length;
+const byDays = entry => entry[0] >= LEARNED;
 
 // Decide qué toca: { lesson, review } o { word }.
 export function nextStep(words, lessons, progress, last, now = Date.now(), rnd = Math.random) {
   const entry = w => progress.words[w.word];
   const seen = words.filter(w => entry(w) && w.word !== last);
 
-  // 1. Lo recién visto o fallado, a los pocos turnos.
   const soon = seen.filter(w => !byDays(entry(w))).sort((a, b) => entry(a)[1] - entry(b)[1]);
-  if (soon.length && entry(soon[0])[1] <= progress.turn) return { word: soon[0] };
+  const ready = soon.filter(w => entry(w)[1] <= progress.turn);
+  const later = seen.filter(w => byDays(entry(w))).sort((a, b) => dueAt(entry(a)) - dueAt(entry(b)));
+  const review = later.length && dueAt(entry(later[0])) <= now ? later[0] : null;
+
+  // 1. Lo fallado, a los pocos turnos.
+  const missed = ready.find(w => entry(w)[0] === 0);
+  if (missed) return { word: missed };
 
   // 2. Una lección corta de vez en cuando.
   const done = lessons.filter(l => progress.words[lessonKey(l)]);
@@ -49,12 +55,15 @@ export function nextStep(words, lessons, progress, last, now = Date.now(), rnd =
     if (old) return { lesson: old, review: true };
   }
 
-  // 3. Repaso de otros días, con una nueva cada cuatro turnos.
-  const later = seen.filter(w => byDays(entry(w))).sort((a, b) => dueAt(entry(a)) - dueAt(entry(b)));
+  // 3. Aprendidas que toca repasar, alternadas con las que están en desarrollo.
+  if (review && progress.turn % 2) return { word: review };
+  // Entre estas, primero las que están más cerca de aprenderse, para que se vayan cerrando.
+  if (ready.length) return { word: ready.sort((a, b) => entry(b)[0] - entry(a)[0])[0] };
+  if (review) return { word: review };
+
+  // 4. Una nueva, solo si hay sitio. Si no, se adelanta la que antes toque.
   const fresh = words.filter(w => !entry(w) && w.word !== last);
-  const due = later.length && dueAt(entry(later[0])) <= now;
-  if (due && !(fresh.length && progress.turn % 4 === 3)) return { word: later[0] };
-  if (fresh.length) return { word: pick(fresh.slice(0, NEW_WINDOW), rnd) };
+  if (fresh.length && learningCount(words, progress) < LIMIT) return { word: pick(fresh.slice(0, NEW_WINDOW), rnd) };
   return { word: soon[0] ?? later[0] };
 }
 
@@ -74,7 +83,7 @@ export function record(progress, word, right, now = Date.now()) {
 
 export function recordLesson(progress, lesson, passed, now = Date.now()) {
   const key = lessonKey(lesson);
-  const streak = passed ? (progress.words[key]?.[0] ?? SOON.length - 1) + 1 : SOON.length;
+  const streak = passed ? Math.max(LEARNED - 1, progress.words[key]?.[0] ?? 0) + 1 : LEARNED;
   const turn = progress.turn + 1;
   return { turn, words: { ...progress.words, [key]: [streak, turn, now] } };
 }
@@ -123,7 +132,8 @@ export function sameSave(a, b) {
 
 export const learnedCount = (words, progress) =>
   words.filter(w => (progress.words[w.word]?.[0] ?? 0) >= LEARNED).length;
-export const seenCount = (words, progress) => words.filter(w => progress.words[w.word]).length;
+export const learningCount = (words, progress) =>
+  words.filter(w => progress.words[w.word]?.[0] < LEARNED).length;
 
 const meanings = w => [w.answer, ...w.also];
 const overlap = (a, b) => meanings(a).some(m => meanings(b).includes(m));

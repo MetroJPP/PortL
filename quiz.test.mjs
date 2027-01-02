@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  checkTyped, emptyProgress, exercise, learnedCount, lessonKey, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, sameSave, seenCount, soundKey, splitSentence,
+  checkTyped, emptyProgress, exercise, LEARNED, LIMIT, learnedCount, learningCount, lessonKey, makeOptions, mergeSaves,
+  nextStep, record, recordLesson, sameSave, soundKey, splitSentence,
 } from './quiz.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`data/${id}.json`, import.meta.url)));
@@ -80,44 +80,80 @@ test('una palabra fallada vuelve a los pocos turnos', () => {
   assert.ok(gap >= 1 && gap <= 4, String(gap));
 });
 
-test('el repaso vuelve al día, a los 3 y a los 7 días', () => {
+test('se aprende en la misma sesión y se repasa al día, a los 3 y a los 7 días', () => {
   const only = words.slice(0, 1), id = only[0].word;
   let p = emptyProgress(), now = T0;
-  const due = at => nextStep([...only, { ...words[1] }], [], { ...p, turn: 400 }, null, at).word.word === id;
+  const due = at => nextStep(words.slice(0, 2), [], { ...p, turn: 401 }, null, at).word.word === id;
   p = record(record(p, id, true, now), id, true, now);
   assert.equal(learnedCount(only, p), 0);
+  p = record(p, id, true, now);
+  assert.equal(learnedCount(only, p), 1);
   for (const days of [1, 3, 7, 16, 35, 90, 90]) {
     assert.equal(due(now + days * DAY - 1000), false, `${days}`);
     assert.equal(due(now + days * DAY), true, `${days}`);
     now += days * DAY;
     p = record(p, id, true, now);
-    assert.equal(learnedCount(only, p), 1);
   }
+  p = record(p, id, false, now);
+  assert.equal(learnedCount(only, p), 0);
+  assert.equal(learningCount(only, p), 1);
 });
 
-test('jugando un rato cada día salen palabras, lecciones y todos los ejercicios', () => {
-  let p = emptyProgress(), last, now = T0;
-  const kinds = {}, lessonTurns = [];
-  for (let day = 0; day < 400 && seenCount(words, p) < 1000; day++, now += DAY) {
-    for (let i = 0; i < 60; i++) {
+// Juega `days` días de `turns` turnos; falla uno de cada `every`.
+function play({ days, turns, every = Infinity, start = emptyProgress() }) {
+  let p = start, last, n = 0, now = T0;
+  const log = { kinds: {}, lessons: [], firstLearned: 0, late: 0, over: 0 };
+  for (let day = 0; day < days; day++, now += DAY) {
+    for (let i = 0; i < turns; i++) {
       const step = nextStep(words, lessons, p, last, now + i * 5000);
       if (step.lesson) {
-        kinds[step.review ? 'repasoLeccion' : 'leccion'] = (kinds[step.review ? 'repasoLeccion' : 'leccion'] ?? 0) + 1;
-        lessonTurns.push(p.turn);
+        const kind = step.review ? 'repasoLeccion' : 'leccion';
+        log.kinds[kind] = (log.kinds[kind] ?? 0) + 1;
+        log.lessons.push(p.turn);
         p = recordLesson(p, step.lesson, true, now);
         last = null;
-      } else {
-        assert.notEqual(step.word.word, last);
-        const kind = exercise(step.word, p, true);
-        kinds[kind] = (kinds[kind] ?? 0) + 1;
-        p = record(p, last = step.word.word, true, now + i * 5000);
+        continue;
       }
+      const id = step.word.word;
+      assert.notEqual(id, last);
+      // Una nueva solo entra si hay sitio.
+      if (!p.words[id]) assert.ok(learningCount(words, p) < LIMIT);
+      const kind = exercise(step.word, p, true);
+      log.kinds[kind] = (log.kinds[kind] ?? 0) + 1;
+      p = record(p, last = id, ++n % every !== 0, now + i * 5000);
+      log.over = Math.max(log.over, learningCount(words, p));
+      if (!log.firstLearned && learnedCount(words, p)) log.firstLearned = n;
     }
   }
-  assert.equal(seenCount(words, p), 1000);
-  assert.ok(lessons.every(l => p.words[lessonKey(l)]));
-  assert.ok(kinds.leer && kinds['oír'] && kinds.escribir && kinds.leccion === 12 && kinds.repasoLeccion);
-  assert.ok(lessonTurns.every((t, i) => !i || t - lessonTurns[i - 1] >= 12));
+  return { p, now, ...log };
+}
+
+test('nunca entran nuevas con 16 en desarrollo, y la primera se aprende enseguida', () => {
+  const r = play({ days: 1, turns: 100 });
+  assert.ok(r.over <= LIMIT);
+  assert.ok(r.firstLearned <= 25, String(r.firstLearned));
+  assert.ok(learnedCount(words, r.p) >= 20, String(learnedCount(words, r.p)));
+});
+
+test('jugando cada día, con fallos, se avanza y no se olvida repasar', () => {
+  const r = play({ days: 60, turns: 60, every: 8 });
+  const learned = learnedCount(words, r.p);
+  const overdue = words.filter(w => {
+    const e = r.p.words[w.word];
+    return e?.[0] === LEARNED && r.now - e[2] > 4 * DAY;
+  }).length;
+  console.log(`# 60 días: ${learned} aprendidas, ${overdue} atrasadas, máximo en desarrollo ${r.over}`);
+  assert.ok(learned >= 250, String(learned));
+  assert.ok(overdue <= 10, String(overdue));
+  assert.ok(r.kinds.leer && r.kinds['oír'] && r.kinds.escribir && r.kinds.leccion === 12 && r.kinds.repasoLeccion);
+  assert.ok(r.lessons.every((t, i) => !i || t - r.lessons[i - 1] >= 12));
+});
+
+test('quien ya tenía más de 16 conserva todo y baja del límite antes de recibir nuevas', () => {
+  const start = { turn: 50, words: Object.fromEntries(words.slice(0, 30).map((w, i) => [w.word, [i % 3, 40 + i, T0 - 3600000]])) };
+  const r = play({ days: 1, turns: 40, start });
+  assert.ok(words.slice(0, 30).every(w => r.p.words[w.word]));
+  assert.ok(learningCount(words, r.p) <= LIMIT, `${learningCount(words, r.p)} en desarrollo, ${learnedCount(words, r.p)} aprendidas`);
 });
 
 test('sin audio no se pide escuchar', () => {

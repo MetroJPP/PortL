@@ -1,8 +1,8 @@
 import { animate, celebrate, sounds, vibrate } from './effects.js';
 import { createCloud } from './cloud.js';
 import {
-  LEARNED, checkTyped, emptyProgress, exercise, learnedCount, makeOptions, mergeSaves,
-  nextStep, record, recordLesson, seenCount, shuffle, splitSentence,
+  LEARNED, checkTyped, emptyProgress, exercise, learnedCount, learningCount, makeOptions, mergeSaves,
+  nextStep, record, recordLesson, shuffle, splitSentence,
 } from './quiz.js';
 
 // Para añadir otro idioma: su lista en data/ y una línea aquí.
@@ -86,8 +86,7 @@ const cloud = createCloud({
 const toCloud = () => cloud.save(course.id, { ...progress, round });
 
 function showScore() {
-  const learned = learnedCount(words, progress);
-  $('score').textContent = `${learned} aprendidas, ${seenCount(words, progress) - learned} en repaso`;
+  $('score').textContent = `${learnedCount(words, progress)} aprendidas, ${learningCount(words, progress)} en desarrollo`;
   $('streak').textContent = round.streak > 1 ? `Racha de ${round.streak}` : '';
   $('round').setAttribute('aria-valuenow', round.done);
   [...$('round').children].forEach((stone, i) => stone.classList.toggle('done', i < round.done));
