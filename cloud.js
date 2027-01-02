@@ -2,6 +2,7 @@
 // Fuera de claude.ai no existe esa cuenta y el avance se queda en el navegador.
 import { cleanSave, mergeSaves, sameSave } from './quiz.js';
 
+const SETTINGS = 'ajustes'; // documento con el último idioma abierto
 const PAUSE = 800; // junta respuestas seguidas en una sola escritura
 const RETRY = [5000, 15000, 30000, 60000];
 const TEMPORARY = new Set(['unavailable', 'resource_exhausted']);
@@ -19,7 +20,11 @@ export function createCloud({ onStatus, onRemote }) {
     else if (ch.trouble) onStatus('sin-conexion');
     else onStatus(ch.ready && !ch.dirty ? 'cuenta' : 'guardando');
   };
-  const giveUp = () => { off = true; if (active) report(active); };
+  const giveUp = () => {
+    off = true;
+    for (const ch of channels.values()) ch.settle();
+    if (active) report(active);
+  };
 
   function listen(ch) {
     if (!base || ch.listening || off) return;
@@ -32,11 +37,18 @@ export function createCloud({ onStatus, onRemote }) {
       ch.ready = true;
       ch.trouble = false;
       ch.remote = snap.exists ? cleanSave(snap.data()) : null;
+      if (ch.blind && ch.remote) {
+        // Se jugó sin ver la cuenta: lo que ya estaba en ella no se pisa con esas respuestas.
+        ch.local = { ...ch.local, words: { ...ch.local.words, ...ch.remote.words } };
+        onRemote(ch.id, ch.local, true);
+      }
+      ch.blind = false;
       const merged = mergeSaves(ch.remote, ch.local);
       if (!sameSave(merged, ch.local)) { ch.local = merged; onRemote(ch.id, merged); }
       ch.dirty = hasContent(merged) && !sameSave(merged, ch.remote);
       if (ch.dirty) schedule(ch);
       report(ch);
+      ch.settle();
     }, error => {
       clearTimeout(slow);
       ch.listening = false;
@@ -76,7 +88,7 @@ export function createCloud({ onStatus, onRemote }) {
     report(ch);
   }
 
-  (async () => {
+  const connected = (async () => {
     try {
       const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
       const id = await user?.id();
@@ -92,8 +104,36 @@ export function createCloud({ onStatus, onRemote }) {
   });
 
   return {
+    // Último idioma abierto según la cuenta, o el que tenga el avance más reciente.
+    // null si la cuenta está vacía. Si no se puede leer, falla.
+    async lastCourse(ids) {
+      await connected;
+      if (!base) throw new Error('sin cuenta');
+      const snaps = await Promise.all([SETTINGS, ...ids].map(id => base.doc(id).get()));
+      if (snaps.some(s => !s.exists && s.metadata?.fromCache)) throw new Error('sin conexión');
+      const [settings, ...saves] = snaps.map(s => (s.exists ? s.data() : null));
+      if (ids.includes(settings?.course)) return settings.course;
+      const times = saves.map(s => (s ? cleanSave(s).round.at + 1 : 0));
+      return Math.max(...times) ? ids[times.indexOf(Math.max(...times))] : null;
+    },
+    async rememberCourse(course) {
+      await connected;
+      await base?.doc(SETTINGS).set({ course }).catch(() => {});
+    },
+    // Espera a saber qué hay en la cuenta. Falla si no se puede leer.
+    async checked(id) {
+      const ch = channels.get(id);
+      await ch.settled;
+      if (!ch.ready) throw new Error('sin cuenta');
+    },
+    playBlind(id) { const ch = channels.get(id); if (!ch.ready) ch.blind = true; },
     open(id, local) {
-      if (!channels.has(id)) channels.set(id, { id, remote: null, failures: 0 });
+      if (!channels.has(id)) {
+        const ch = { id, remote: null, failures: 0 };
+        ch.settled = new Promise(done => { ch.settle = done; });
+        channels.set(id, ch);
+        if (off) ch.settle();
+      }
       active = channels.get(id);
       active.local = mergeSaves(active.local, local);
       if (!sameSave(active.local, local)) onRemote(id, active.local);

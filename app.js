@@ -46,8 +46,10 @@ const readSwitch = key => { try { return localStorage.getItem(key) !== 'no'; } c
 let autoPlay = readSwitch('portl:audio-inicio');
 let effects = readSwitch('portl:efectos');
 
-let course = COURSES[0];
-try { course = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)) ?? course; } catch { /* ídem */ }
+let remembered;
+try { remembered = COURSES.find(c => c.id === localStorage.getItem(COURSE_KEY)); } catch { /* ídem */ }
+let course = remembered ?? COURSES[0];
+let alone = false; // eligió jugar sin esperar a la cuenta
 let words = [];
 let lessons = [];
 let sentences = [];
@@ -76,9 +78,9 @@ const STATUS = {
 const cloud = createCloud({
   onStatus: status => { $('saved').textContent = STATUS[status]; },
   // Llega avance de otro dispositivo: se suma al de aquí sin cortar la pregunta.
-  onRemote(id, remote) {
+  onRemote(id, remote, replace = false) {
     if (id !== course.id || !words.length) return;
-    const merged = mergeSaves({ ...progress, round }, remote);
+    const merged = replace ? { ...remote, round } : mergeSaves({ ...progress, round }, remote);
     progress = { turn: merged.turn, words: merged.words };
     if (!answered) round = { ...merged.round, done: merged.round.done % ROUND };
     save();
@@ -585,6 +587,12 @@ async function openCourse(chosen) {
     progress = load();
     round = loadRound();
     cloud.open(course.id, { ...progress, round });
+    if (!Object.keys(progress.words).length && window.claude?.use) {
+      // Aquí no hay nada guardado: puede estar en la cuenta. Nunca se empieza de cero sin mirar.
+      if (alone) cloud.playBlind(chosen.id);
+      else await fromAccount(() => cloud.checked(chosen.id), () => cloud.playBlind(chosen.id));
+      if (course !== chosen) return;
+    }
     showScore();
     ask();
   } catch {
@@ -593,10 +601,42 @@ async function openCourse(chosen) {
   }
 }
 
+// Espera a la cuenta. Si tarda o falla, lo dice; sigue en cuanto conteste o si se decide jugar igual.
+function fromAccount(read, onSkip = () => {}) {
+  $('feedback').textContent = 'Buscando tu avance…';
+  const opening = course;
+  return new Promise(done => {
+    const complain = () => {
+      if (course !== opening) return;
+      showTop({ title: 'No pude abrir tu avance', big: false, foreign: false });
+      showBottom('Lo guardado en tu cuenta sigue ahí. Revisa tu conexión y vuelve a intentarlo.', [], {
+        quiet: 'Jugar sin mi avance', onQuiet() { onSkip(); done(null); },
+        main: 'Reintentar', onMain: () => location.reload(),
+      });
+    };
+    const slow = setTimeout(complain, 10000);
+    read().then(done, complain).finally(() => clearTimeout(slow));
+  });
+}
+
 $('course').append(...COURSES.map(c => new Option(c.name, c.id)));
 $('course').addEventListener('change', () => {
   const chosen = COURSES.find(c => c.id === $('course').value);
   try { localStorage.setItem(COURSE_KEY, chosen.id); } catch { /* ídem */ }
+  remembered = chosen;
+  alone = false;
+  cloud.rememberCourse(chosen.id);
   openCourse(chosen);
 });
-openCourse(course);
+
+// Sin idioma recordado en el navegador, se abre el último que diga la cuenta.
+async function start() {
+  if (!remembered && window.claude?.use) {
+    showTop({ title: '…' });
+    const last = await fromAccount(() => cloud.lastCourse(COURSES.map(c => c.id)), () => { alone = true; });
+    if (remembered) return; // mientras tanto eligió idioma
+    course = COURSES.find(c => c.id === last) ?? course;
+  }
+  openCourse(course);
+}
+start();

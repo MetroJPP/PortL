@@ -11,7 +11,7 @@ Para aprender portugués de Brasil o francés desde el español. Se abre y se ap
 - 12 mini lecciones de gramática por idioma, que aparecen solas y también se repasan.
 - Todo suena. En «Ajustes» se apagan por separado el audio (y los ejercicios de oído) y los efectos.
 - Rondas de 10 aciertos, racha y opción de anular un fallo.
-- El progreso se guarda solo, separado por idioma: en la cuenta de quien juega dentro de claude.ai (`cloud.js`) y siempre en el navegador. Si se juega en dos dispositivos, los avances se suman.
+- El progreso se guarda solo, separado por idioma: en la cuenta de quien juega dentro de claude.ai (`cloud.js`) y siempre en el navegador. Si se juega en dos dispositivos, los avances se suman. Con el navegador vacío, la app espera a la cuenta antes de empezar y abre el último idioma usado.
 
 ## Usarlo
 
