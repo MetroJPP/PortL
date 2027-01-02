@@ -13,6 +13,10 @@ Para aprender portugués de Brasil o francés desde el español. Se abre y se ap
 - Rondas de 10 aciertos, racha y opción de anular un fallo.
 - El progreso se guarda solo, separado por idioma: en la cuenta de quien juega dentro de claude.ai (`cloud.js`) y siempre en el navegador. Si se juega en dos dispositivos, los avances se suman. Con el navegador vacío, la app espera a la cuenta antes de empezar y abre el último idioma usado.
 
+## Aspecto
+
+Azulejo: azul cobalto en portugués y berenjena en francés (`azulejo-pt.svg`, `azulejo-fr.svg`; colores al principio de `style.css`, por `data-course`). Cada acierto pinta uno de los diez azulejos de la ronda.
+
 ## Usarlo
 
 Es una web estática, sin instalación: `npm start` y abrir http://localhost:8000. Pruebas: `npm test`.

@@ -47,7 +47,7 @@ export function vibrate(pattern) {
   try { navigator.vibrate?.(pattern); } catch { /* ídem */ }
 }
 
-// Piedritas de la calçada que saltan desde la ola.
+// Trocitos de azulejo que saltan desde la fila.
 export function celebrate(origin) {
   if (calm.matches) return;
   const box = origin.getBoundingClientRect();

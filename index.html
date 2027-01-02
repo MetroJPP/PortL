@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>PortL</title>
-<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. La app decide qué toca: palabras nuevas con su frase de ejemplo, escuchar, escribir, repaso espaciado por días y mini lecciones de gramática. 1000 palabras frecuentes por idioma. El avance de cada idioma se guarda solo en la cuenta de quien juega. Campo amarillo mango y olas blancas y negras como el paseo de Copacabana. Quiz, flashcards, trivia de idiomas.">
+<meta name="claude:search" content="Juego para aprender vocabulario de portugués y francés desde el español. La app decide qué toca: palabras nuevas con su frase de ejemplo, escuchar, escribir, repaso espaciado por días y mini lecciones de gramática. 1000 palabras frecuentes por idioma. El avance de cada idioma se guarda solo en la cuenta de quien juega. Aspecto de azulejo: azul cobalto en portugués y berenjena en francés, con una fila de diez azulejos que se pintan al acertar. Quiz, flashcards, trivia de idiomas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Yeseva+One&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,7 +30,6 @@
 <main>
   <section class="word">
     <div class="progress">
-      <div class="round" id="round" role="progressbar" aria-label="Aciertos de esta ronda" aria-valuemin="0" aria-valuemax="10"></div>
       <p><span id="score"></span><span id="streak"></span></p>
     </div>
     <div class="card">
@@ -40,7 +39,7 @@
       <p id="translation"></p>
     </div>
   </section>
-  <div class="wave" id="wave" aria-hidden="true"></div>
+  <div class="round" id="round" role="progressbar" aria-label="Aciertos de esta ronda" aria-valuemin="0" aria-valuemax="10"></div>
   <section class="answers">
     <div class="question">
       <p id="feedback" role="status">¿Qué significa?</p>

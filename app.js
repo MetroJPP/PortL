@@ -66,7 +66,6 @@ let onUndo = () => {};
 let spoken = ''; // lo que dice el botón de escuchar
 let touched = false; // el iPhone no deja sonar nada hasta el primer toque
 let muted = false; // «Ahora no puedo oír»
-let waveX = 0;
 let nextTimer = 0;
 
 const STATUS = {
@@ -94,7 +93,7 @@ function showScore() {
   $('score').textContent = `${learnedCount(words, progress)} aprendidas, ${learningCount(words, progress)} en desarrollo`;
   $('streak').textContent = round.streak > 1 ? `Racha de ${round.streak}` : '';
   $('round').setAttribute('aria-valuenow', round.done);
-  [...$('round').children].forEach((stone, i) => stone.classList.toggle('done', i < round.done));
+  [...$('round').children].forEach((tile, i) => tile.classList.toggle('done', i < round.done));
 }
 
 const element = (tag, text, className) => {
@@ -452,10 +451,13 @@ function cheer(target, text) {
   const roundDone = round.done >= ROUND;
   $('feedback').textContent = roundDone ? '¡Ronda completa!' : text;
   animate(target, [{ transform: 'scale(.94)' }, { transform: 'none' }], 600);
-  animate($('round').children[round.done - 1], [{ transform: 'scaleY(2.6)' }, { transform: 'none' }], 700);
-  waveX -= 120;
-  $('wave').style.backgroundPositionX = `${waveX}px`;
-  if (roundDone) celebrate($('wave'));
+  // El azulejo de este acierto se coloca girando; con los diez, se recorre toda la fila.
+  const tiles = [...$('round').children];
+  animate(tiles[round.done - 1], [{ transform: 'scale(1.5) rotate(-90deg)' }, { transform: 'none' }], 700);
+  if (roundDone) {
+    tiles.forEach((tile, i) => setTimeout(() => animate(tile, [{ transform: 'translateY(-14px)' }, { transform: 'none' }], 600), 350 + i * 45));
+    celebrate($('round'));
+  }
   if (effects) {
     if (roundDone) sounds.round(); else sounds.right(round.streak);
     vibrate(roundDone ? [20, 50, 20, 50, 40] : 15);
@@ -565,6 +567,7 @@ async function openCourse(chosen) {
   lesson = null;
   spoken = '';
   course = chosen;
+  document.documentElement.dataset.course = course.id; // colores y azulejo de cada idioma
   current = null;
   $('course').value = course.id;
   showTop({ title: '…' });
